@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>One Trip Wonder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            overflow: hidden; /* Prevent scrolling */
+            touch-action: manipulation; /* Disable double-tap to zoom */
+            background-color: #f0fdf4; /* Light green background */
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1, h2, .score-display {
+            font-family: 'Fredoka One', cursive;
+        }
+
+        /* The main game container */
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            height: 100%;
+            background: linear-gradient(to bottom, #87CEEB, #e0f6ff); /* Sky gradient */
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #balance-meter-container {
+            width: 80%;
+            height: 30px;
+            background-color: rgba(255, 255, 255, 0.7);
+            border: 4px solid #333;
+            border-radius: 15px;
+            margin: 40px auto 10px;
+            position: relative;
+            z-index: 10;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        #balance-meter-center {
+            position: absolute;
+            left: 50%;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background-color: rgba(0, 0, 0, 0.3);
+            transform: translateX(-50%);
+            z-index: 11;
+        }
+
+        #balance-dot {
+            width: 20px;
+            height: 20px;
+            background-color: #ef4444; /* Red dot */
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 12;
+            transition: background-color 0.2s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        /* Danger zones on the meter */
+        .danger-zone {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 15%;
+            background-color: rgba(239, 68, 68, 0.4); /* Faded red */
+            z-index: 10;
+        }
+        #danger-left { left: 0; }
+        #danger-right { right: 0; }
+
+        #canvas-area {
+            flex-grow: 1;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            padding-bottom: 50px;
+            perspective: 1000px; /* For 3D tilt effect */
+        }
+
+        /* The character and groceries group */
+        #character-group {
+            position: relative;
+            width: 100px;
+            height: 300px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            transform-origin: bottom center;
+            transition: transform 0.1s ease-out;
+            will-change: transform;
+        }
+
+        #character {
+            width: 60px;
+            height: 120px;
+            background-color: #3b82f6; /* Blue shirt */
+            border-radius: 30px 30px 10px 10px;
+            position: relative;
+            z-index: 2;
+            box-shadow: inset -5px -5px 10px rgba(0,0,0,0.2);
+            display: flex;
+            justify-content: center;
+        }
+        
+        /* Face */
+        #face {
+            width: 40px;
+            height: 40px;
+            background-color: #fcd34d; /* Skin color */
+            border-radius: 50%;
+            position: absolute;
+            top: -20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            transition: transform 0.2s;
+        }
+        
+        .eye {
+            width: 6px;
+            height: 6px;
+            background-color: #333;
+            border-radius: 50%;
+            position: absolute;
+            top: 12px;
+        }
+        .eye.left { left: 10px; }
+        .eye.right { right: 10px; }
+        
+        #mouth {
+            width: 12px;
+            height: 6px;
+            border: 2px solid #333;
+            border-top: none;
+            border-radius: 0 0 10px 10px;
+            position: absolute;
+            bottom: 8px;
+            transition: all 0.2s;
+        }
+
+        /* Arms straining */
+        .arm {
+            width: 20px;
+            height: 60px;
+            background-color: #fcd34d;
+            border-radius: 10px;
+            position: absolute;
+            top: 20px;
+            z-index: 3;
+        }
+        .arm.left { 
+            left: -15px; 
+            transform: rotate(30deg);
+            transform-origin: top right;
+        }
+        .arm.right { 
+            right: -15px; 
+            transform: rotate(-30deg);
+            transform-origin: top left;
+        }
+
+        /* The massive stack of groceries */
+        #groceries-stack {
+            position: absolute;
+            bottom: 110px; /* Right above character */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            z-index: 1;
+        }
+
+        .grocery-bag {
+            width: 80px;
+            height: 60px;
+            background-color: #d97706; /* Brown paper bag */
+            border-radius: 5px 5px 20px 20px;
+            position: relative;
+            margin-bottom: -15px; /* Overlap bags */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            border: 2px solid #b45309;
+        }
+        
+        .grocery-bag::before {
+            content: '';
+            position: absolute;
+            top: -10px;
+            width: 40px;
+            height: 10px;
+            border: 4px solid #d97706;
+            border-bottom: none;
+            border-radius: 10px 10px 0 0;
+        }
+
+        /* Add some color variety */
+        .grocery-bag:nth-child(2n) { background-color: #10b981; border-color: #059669; }
+        .grocery-bag:nth-child(2n)::before { border-color: #10b981; }
+        .grocery-bag:nth-child(3n) { background-color: #f43f5e; border-color: #e11d48; }
+        .grocery-bag:nth-child(3n)::before { border-color: #f43f5e; }
+        
+        /* Sweat drops for struggle */
+        .sweat {
+            position: absolute;
+            width: 6px;
+            height: 10px;
+            background-color: #60a5fa;
+            border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+            opacity: 0;
+        }
+
+        #controls-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            z-index: 20;
+        }
+
+        .control-zone {
+            flex: 1;
+            height: 100%;
+            cursor: pointer;
+            /* Provide a slight visual hint on tap */
+            transition: background-color 0.1s;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .control-zone:active {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
+        /* Helper visual indicators */
+        .tap-hint {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 2rem;
+            color: rgba(255,255,255,0.5);
+            font-weight: bold;
+            pointer-events: none;
+            animation: pulse 1.5s infinite;
+        }
+        #hint-left { left: 10%; }
+        #hint-right { right: 10%; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.2; transform: translateY(-50%) scale(1); }
+            50% { opacity: 0.6; transform: translateY(-50%) scale(1.1); }
+        }
+
+        .overlay-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 50;
+            color: white;
+            backdrop-filter: blur(4px);
+        }
+
+        /* NEW UI STYLES FOR MENUS */
+        .game-panel {
+            background: linear-gradient(135deg, #1e3a8a, #3b82f6);
+            border: 6px solid #fff;
+            border-radius: 30px;
+            padding: 30px 20px;
+            box-shadow: 0 15px 25px rgba(0,0,0,0.5), inset 0 0 20px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 90%;
+            max-width: 350px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .title-text {
+            font-size: 3.5rem;
+            line-height: 1.1;
+            color: #fbbf24;
+            text-shadow: 4px 4px 0 #b45309, -2px -2px 0 #b45309, 2px -2px 0 #b45309, -2px 2px 0 #b45309, 0 8px 0 rgba(0,0,0,0.4);
+            margin-bottom: 10px;
+            transform: rotate(-2deg);
+        }
+
+        .instruction-box {
+            background-color: rgba(255, 255, 255, 0.1);
+            border: 2px dashed rgba(255, 255, 255, 0.5);
+            border-radius: 15px;
+            padding: 15px;
+            margin: 15px 0;
+            width: 100%;
+        }
+
+        .huge-btn {
+            font-size: 1.5rem !important;
+            padding: 15px 40px !important;
+            animation: pulse-btn 1.5s infinite;
+            width: 100%;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        @keyframes pulse-btn {
+            0%, 100% { transform: scale(1); box-shadow: 0 6px 0 #92400e, 0 10px 10px rgba(0,0,0,0.3); }
+            50% { transform: scale(1.05); box-shadow: 0 8px 0 #92400e, 0 15px 15px rgba(0,0,0,0.4); }
+        }
+        /* END NEW UI STYLES */
+
+        .hidden { display: none !important; }
+
+        .btn {
+            background: linear-gradient(to bottom, #f59e0b, #d97706);
+            border: 4px solid #fff;
+            color: white;
+            padding: 15px 30px;
+            font-size: 1.5rem;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #92400e, 0 10px 10px rgba(0,0,0,0.3);
+            transition: all 0.1s;
+            font-family: 'Fredoka One', cursive;
+            margin-top: 20px;
+        }
+
+        .btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 0 0 #92400e, 0 4px 4px rgba(0,0,0,0.3);
+        }
+
+        .score-display {
+            font-size: 1.5rem;
+            margin: 10px 0;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        
+        #current-score-ui {
+            position: absolute;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 2rem;
+            font-weight: bold;
+            color: white;
+            z-index: 10;
+            text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
+        }
+
+        /* Ground visual */
+        #ground {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 50px;
+            background-color: #4ade80;
+            border-top: 8px solid #22c55e;
+            z-index: 0;
+        }
+        
+        /* Fall animation classes */
+        .falling-right {
+            animation: fallRight 0.5s forwards ease-in;
+        }
+        .falling-left {
+            animation: fallLeft 0.5s forwards ease-in;
+        }
+        
+        @keyframes fallRight {
+            0% { bottom: 50px; }
+            100% { transform: rotate(90deg) translate(100px, 50px); bottom: 0; opacity: 0;}
+        }
+        
+        @keyframes fallLeft {
+            0% { bottom: 50px; }
+            100% { transform: rotate(-90deg) translate(-100px, 50px); bottom: 0; opacity: 0;}
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        
+        <!-- Score Display during gameplay -->
+        <div id="current-score-ui" class="score-display">0.0s</div>
+
+        <!-- Balance Meter -->
+        <div id="balance-meter-container">
+            <div id="danger-left" class="danger-zone"></div>
+            <div id="balance-meter-center"></div>
+            <div id="danger-right" class="danger-zone"></div>
+            <div id="balance-dot"></div>
+        </div>
+
+        <!-- Main Game Area -->
+        <div id="canvas-area">
+            
+            <!-- Character and Groceries -->
+            <div id="character-group">
+                <div id="groceries-stack">
+                    <!-- Bags injected via JS based on difficulty -->
+                    <div class="grocery-bag"></div>
+                    <div class="grocery-bag"></div>
+                    <div class="grocery-bag"></div>
+                </div>
+                
+                <div id="character">
+                    <div id="face">
+                        <div class="eye left"></div>
+                        <div class="eye right"></div>
+                        <div id="mouth"></div>
+                    </div>
+                    <div class="arm left"></div>
+                    <div class="arm right"></div>
+                </div>
+            </div>
+
+            <!-- Visual Hints -->
+            <div id="hint-left" class="tap-hint">TAP</div>
+            <div id="hint-right" class="tap-hint">TAP</div>
+
+            <div id="ground"></div>
+        </div>
+
+        <!-- Invisible controls layered on top -->
+        <div id="controls-overlay">
+            <div class="control-zone" id="zone-left"></div>
+            <div class="control-zone" id="zone-right"></div>
+        </div>
+
+        <!-- Start Screen -->
+        <div id="start-screen" class="overlay-screen">
+            <div class="game-panel text-center">
+                <h1 class="title-text">One Trip<br>Wonder</h1>
+                <p class="text-md font-bold text-white mb-2 italic">No second trips allowed!</p>
+                
+                <div class="instruction-box">
+                    <p class="text-sm mb-3 text-blue-100 font-bold tracking-widest">HOW TO PLAY</p>
+                    <div class="flex justify-center gap-4 mb-2">
+                        <div class="flex flex-col items-center flex-1">
+                            <div class="bg-white/20 p-3 rounded-xl border-2 border-white/40 mb-2 text-3xl">👈</div>
+                            <span class="text-[11px] text-white uppercase font-bold tracking-wide">Tap Left</span>
+                            <span class="text-[9px] text-blue-200">Push Right</span>
+                        </div>
+                        <div class="flex flex-col items-center flex-1">
+                            <div class="bg-white/20 p-3 rounded-xl border-2 border-white/40 mb-2 text-3xl">👉</div>
+                            <span class="text-[11px] text-white uppercase font-bold tracking-wide">Tap Right</span>
+                            <span class="text-[9px] text-blue-200">Push Left</span>
+                        </div>
+                    </div>
+                    <p class="text-[11px] font-bold text-white mt-3 bg-red-600 rounded-full py-1.5 px-3 inline-block shadow-inner">🎯 Keep the red dot in the center!</p>
+                </div>
+                
+                <button id="start-btn" class="btn huge-btn">PLAY NOW</button>
+            </div>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="game-over-screen" class="overlay-screen hidden">
+            <div class="game-panel text-center" style="background: linear-gradient(135deg, #7f1d1d, #ef4444); border-color: #fca5a5; animation: none; margin-top: -20px;">
+                <h1 class="title-text" style="color: #fff; text-shadow: 4px 4px 0 #991b1b, -2px -2px 0 #991b1b, 2px -2px 0 #991b1b, -2px 2px 0 #991b1b, 0 8px 0 rgba(0,0,0,0.5);">SPLASH!</h1>
+                <h2 class="text-lg mb-2 text-red-100 font-bold uppercase tracking-wider">Groceries Everywhere</h2>
+                
+                <div class="instruction-box bg-black/20 border-red-300/50" style="margin-bottom: 25px;">
+                    <p class="text-xs mb-1 text-red-200 font-bold tracking-widest">SURVIVAL TIME</p>
+                    <div id="final-score" class="score-display text-5xl text-yellow-300 mb-2 drop-shadow-md">0.0s</div>
+                    <p class="text-xs mt-2 text-white bg-black/30 rounded-full py-1.5 px-3 inline-block">Best: <span id="best-score" class="text-yellow-400">0.0</span>s</p>
+                </div>
+                
+                <button id="restart-btn" class="btn text-xl w-full mb-3" style="animation: none;">TRY AGAIN</button>
+                <button id="menu-btn" class="btn w-full" style="background: linear-gradient(to bottom, #4b5563, #374151); box-shadow: 0 6px 0 #1f2937, 0 10px 10px rgba(0,0,0,0.3); font-size: 1.1rem; padding: 12px 20px; margin-top: 0;">MAIN MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const balanceDot = document.getElementById('balance-dot');
+        const characterGroup = document.getElementById('character-group');
+        const mouth = document.getElementById('mouth');
+        const face = document.getElementById('face');
+        
+        const zoneLeft = document.getElementById('zone-left');
+        const zoneRight = document.getElementById('zone-right');
+        
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const menuBtn = document.getElementById('menu-btn');
+        
+        const currentScoreUI = document.getElementById('current-score-ui');
+        const finalScoreUI = document.getElementById('final-score');
+        const bestScoreUI = document.getElementById('best-score');
+        
+        const hintLeft = document.getElementById('hint-left');
+        const hintRight = document.getElementById('hint-right');
+
+        // Game State Variables
+        let gameState = 'start'; // 'start', 'playing', 'gameover'
+        
+        // Physics/Balance Variables
+        let dotPosition = 0; // -100 to 100. 0 is center.
+        let dotVelocity = 0;
+        let windForce = 0;
+        let gravity = 0.15; // LOWERED: Base falling speed when off center (was 0.5)
+        
+        // Progression Variables
+        let difficultyMultiplier = 1;
+        let timeSurvived = 0;
+        let startTime = 0;
+        let bestTime = localStorage.getItem('oneTripWonderBest') || 0;
+        
+        // Constants
+        const MAX_OFFSET = 100; // Left edge is -100, right edge is 100
+        const TAP_FORCE = 10; // LOWERED: Smoother correction (was 15)
+        const MAX_VELOCITY = 15;
+        const METER_WIDTH_PERCENT = 100; // Represents total width of meter
+
+        let gameLoopId;
+        let lastFrameTime = 0;
+        let windTimer = 0;
+
+        // Audio Variables
+        let isAudioInit = false;
+        let bgmSynth;
+        let bgmPart;
+        let crashSynth;
+
+        async function initAudio() {
+            if(isAudioInit) return;
+            await Tone.start();
+            
+            // Background Music Setup
+            bgmSynth = new Tone.PolySynth(Tone.Synth).toDestination();
+            bgmSynth.volume.value = -12; // Lower volume
+            
+            // Quirky, fast-paced melody
+            const melody = [
+                {"time": "0:0", "note": "C4", "duration": "8n"},
+                {"time": "0:1", "note": "E4", "duration": "8n"},
+                {"time": "0:2", "note": "G4", "duration": "8n"},
+                {"time": "0:3", "note": "C5", "duration": "8n"},
+                {"time": "1:0", "note": "A4", "duration": "4n"},
+                {"time": "1:2", "note": "G4", "duration": "4n"},
+            ];
+            
+            bgmPart = new Tone.Part((time, value) => {
+                bgmSynth.triggerAttackRelease(value.note, value.duration, time);
+            }, melody).start(0);
+            
+            bgmPart.loop = true;
+            bgmPart.loopEnd = "2m";
+            Tone.Transport.bpm.value = 150;
+
+            // Crash sound effect
+            crashSynth = new Tone.MembraneSynth().toDestination();
+            crashSynth.volume.value = -5;
+            
+            isAudioInit = true;
+        }
+
+        // Initialize UI
+        bestScoreUI.textContent = parseFloat(bestTime).toFixed(1);
+
+        function initGame() {
+            dotPosition = 0;
+            dotVelocity = 0;
+            windForce = 0;
+            difficultyMultiplier = 1;
+            
+            // Reset character visuals
+            characterGroup.style.transform = `rotate(0deg)`;
+            characterGroup.classList.remove('falling', 'falling-left', 'falling-right');
+            
+            // Fix: Reset mouth and face styles on restart
+            mouth.style.height = '6px';
+            mouth.style.borderRadius = '0 0 10px 10px';
+            mouth.style.borderTop = 'none';
+            face.style.transform = 'translateY(0)';
+            
+            updateCharacterExpression(0);
+            
+            // Show hints initially
+            hintLeft.style.opacity = '1';
+            hintRight.style.opacity = '1';
+            
+            updateDotVisuals();
+            
+            currentScoreUI.textContent = '0.0s';
+        }
+
+        async function startGame() {
+            if(gameState === 'playing') return;
+            
+            // Initialize audio on first user interaction and play
+            if(!isAudioInit) {
+                await initAudio();
+            }
+            Tone.Transport.start();
+
+            initGame();
+            gameState = 'playing';
+            
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            
+            startTime = performance.now();
+            lastFrameTime = startTime;
+            
+            // Start Loop
+            gameLoopId = requestAnimationFrame(gameLoop);
+        }
+
+        function gameOver() {
+            gameState = 'gameover';
+            cancelAnimationFrame(gameLoopId);
+            
+            if(isAudioInit) {
+                Tone.Transport.stop(); // Stop BGM
+                crashSynth.triggerAttackRelease("C1", "8n"); // Play crash thud sound
+            }
+            
+            // Visual feedback for falling based on balance direction
+            if (dotPosition < 0) {
+                characterGroup.classList.add('falling-left');
+            } else {
+                characterGroup.classList.add('falling-right');
+            }
+            
+            mouth.style.height = '20px'; // Surprised open mouth
+            mouth.style.borderRadius = '50%';
+            mouth.style.borderTop = '2px solid #333';
+            
+            // Save best score
+            if (timeSurvived > bestTime) {
+                bestTime = timeSurvived;
+                localStorage.setItem('oneTripWonderBest', bestTime);
+                bestScoreUI.textContent = bestTime.toFixed(1);
+            }
+            
+            finalScoreUI.textContent = timeSurvived.toFixed(1) + 's';
+            
+            setTimeout(() => {
+                gameOverScreen.classList.remove('hidden');
+            }, 800); // Wait for fall animation
+        }
+
+        function goToMenu() {
+            gameState = 'start';
+            gameOverScreen.classList.add('hidden');
+            startScreen.classList.remove('hidden');
+            initGame(); // Reset visuals immediately
+        }
+
+        function applyForce(direction) {
+            if (gameState !== 'playing') return;
+            
+            // Hide hints after first tap
+            hintLeft.style.opacity = '0';
+            hintRight.style.opacity = '0';
+
+            // direction: -1 (pushing left, tap right), 1 (pushing right, tap left)
+            
+            // Direct position modification for snappy feel, plus velocity change
+            dotPosition += direction * (TAP_FORCE * 0.5);
+            dotVelocity += direction * TAP_FORCE;
+            
+            // Cap velocity
+            if (Math.abs(dotVelocity) > MAX_VELOCITY) {
+                dotVelocity = Math.sign(dotVelocity) * MAX_VELOCITY;
+            }
+            
+            updateDotVisuals();
+        }
+
+        // Event Listeners for Controls
+        // Using pointerdown for universal touch/mouse responsiveness and preventing double fires
+        zoneLeft.addEventListener('pointerdown', (e) => { e.preventDefault(); applyForce(1); }); // Tap left, push right
+        zoneRight.addEventListener('pointerdown', (e) => { e.preventDefault(); applyForce(-1); }); // Tap right, push left
+
+        // Button listeners
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+        menuBtn.addEventListener('click', goToMenu);
+
+        // Prevent default touch behaviors on whole document to avoid scrolling while frantic tapping
+        document.addEventListener('touchmove', function(e) {
+            if(gameState === 'playing') e.preventDefault();
+        }, { passive: false });
+
+        function updatePhysics(deltaTime) {
+            // Fix: Cap deltaTime to prevent Physics explosion after tab switch or massive lag
+            const clampedDelta = Math.min(deltaTime, 50);
+
+            // 1. Unstable Equilibrium Mechanics
+            // The further from center, the stronger the pull outwards (gravity effect)
+            let instabilityPull = (dotPosition / MAX_OFFSET) * gravity * difficultyMultiplier;
+            
+            // 2. Erratic "Wind" or "Struggle" Force
+            windTimer -= clampedDelta;
+            if (windTimer <= 0) {
+                // Change wind direction and strength randomly
+                // Higher difficulty = more frequent and stronger wind
+                windForce = (Math.random() - 0.5) * 2.5 * difficultyMultiplier; // LOWERED wind force (was 5)
+                windTimer = 800 + Math.random() * 1200 / difficultyMultiplier; // INCREASED timer, less frequent (was 500+1000)
+            }
+
+            // Apply forces to velocity
+            dotVelocity += instabilityPull + (windForce * clampedDelta / 100);
+            
+            // Apply friction (dampening)
+            dotVelocity *= 0.90; // INCREASED friction for easier control (was 0.95)
+
+            // Apply velocity to position
+            // Frame rate independent movement
+            dotPosition += dotVelocity * (clampedDelta / 16.66); 
+
+            // 3. Difficulty Scaling
+            difficultyMultiplier = 1 + (timeSurvived / 20); // LOWERED: Increases slower over time (was / 10)
+        }
+
+        function updateDotVisuals() {
+            // Map position (-100 to 100) to percentage (0% to 100%) for CSS left property
+            // Limit visual dot to bounds just before game over check
+            let visualPos = Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, dotPosition));
+            
+            let percentPos = ((visualPos + MAX_OFFSET) / (MAX_OFFSET * 2)) * 100;
+            balanceDot.style.left = `${percentPos}%`;
+
+            // Color indication of danger
+            let dangerLevel = Math.abs(dotPosition) / MAX_OFFSET;
+            if (dangerLevel > 0.85) {
+                balanceDot.style.backgroundColor = '#991b1b'; // Dark Red
+                balanceDot.style.transform = `translate(-50%, -50%) scale(1.3)`;
+            } else if (dangerLevel > 0.6) {
+                balanceDot.style.backgroundColor = '#f97316'; // Orange
+                balanceDot.style.transform = `translate(-50%, -50%) scale(1.1)`;
+            } else {
+                balanceDot.style.backgroundColor = '#ef4444'; // Normal Red
+                balanceDot.style.transform = `translate(-50%, -50%) scale(1)`;
+            }
+        }
+
+        function updateCharacterVisuals() {
+            // Map dot position to character tilt angle
+            // Max tilt before falling is around 25 degrees
+            let tiltAngle = (dotPosition / MAX_OFFSET) * 25;
+            
+            characterGroup.style.transform = `rotate(${tiltAngle}deg)`;
+            
+            updateCharacterExpression(Math.abs(dotPosition));
+        }
+
+        function updateCharacterExpression(severity) {
+            if (gameState !== 'playing') return;
+            
+            if (severity > 80) {
+                // Panicking
+                mouth.style.height = '12px';
+                mouth.style.borderRadius = '50%';
+                mouth.style.borderTop = '2px solid #333';
+                face.style.transform = 'translateY(2px)'; // Head sink
+            } else if (severity > 50) {
+                // Straining
+                mouth.style.height = '2px';
+                mouth.style.borderRadius = '0';
+                mouth.style.borderTop = '2px solid #333';
+                face.style.transform = 'translateY(0)';
+            } else {
+                // Concentrating/Normal
+                mouth.style.height = '6px';
+                mouth.style.borderRadius = '0 0 10px 10px';
+                mouth.style.borderTop = 'none';
+                face.style.transform = 'translateY(0)';
+            }
+        }
+
+        function gameLoop(timestamp) {
+            if (gameState !== 'playing') return;
+
+            const deltaTime = timestamp - lastFrameTime;
+            lastFrameTime = timestamp;
+
+            // Update Time
+            timeSurvived = (timestamp - startTime) / 1000;
+            currentScoreUI.textContent = timeSurvived.toFixed(1) + 's';
+
+            updatePhysics(deltaTime);
+            updateDotVisuals();
+            updateCharacterVisuals();
+
+            // Check Game Over condition
+            if (Math.abs(dotPosition) >= MAX_OFFSET) {
+                gameOver();
+            } else {
+                gameLoopId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        // Initial setup call (just to render correctly behind start screen)
+        initGame();
+
+    </script>
+</body>
+</html>

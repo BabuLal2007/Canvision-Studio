@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Shoo Fly! Ultimate</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #0f172a;
+            font-family: 'Poppins', sans-serif;
+            touch-action: none;
+            user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: radial-gradient(circle at center, #1e3a8a 0%, #172554 50%, #020617 100%);
+            box-shadow: inset 0 0 100px rgba(0,0,0,0.8);
+            cursor: none;
+            overflow: hidden;
+        }
+
+        #fly {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background-color: #111;
+            border-radius: 50%;
+            box-shadow: inset -2px -2px 4px rgba(255,255,255,0.3), 2px 2px 5px rgba(0,0,0,0.5);
+            pointer-events: none; /* Hit detection handled by container math */
+            z-index: 10;
+        }
+        
+        #fly::before, #fly::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            width: 15px;
+            height: 8px;
+            background-color: rgba(255, 255, 255, 0.6);
+            border-radius: 50%;
+            transform-origin: center left;
+            z-index: -1;
+        }
+        
+        #fly::before { left: 100%; animation: flapLeft 0.05s infinite alternate; }
+        #fly::after { right: 100%; transform-origin: center right; animation: flapRight 0.05s infinite alternate; }
+
+        @keyframes flapLeft { from { transform: translateY(-50%) rotate(-10deg); } to { transform: translateY(-50%) rotate(-50deg); } }
+        @keyframes flapRight { from { transform: translateY(-50%) rotate(10deg); } to { transform: translateY(-50%) rotate(50deg); } }
+
+        /* Boss Styles */
+        #fly.boss {
+            width: 60px;
+            height: 60px;
+            background-color: #7e22ce;
+            box-shadow: 0 0 20px #a855f7, inset -5px -5px 10px rgba(0,0,0,0.5);
+        }
+        #fly.boss::before, #fly.boss::after {
+            width: 40px;
+            height: 20px;
+            background-color: rgba(168, 85, 247, 0.6);
+        }
+        
+        /* Hit flash for boss */
+        #fly.hit-flash {
+            filter: brightness(2) drop-shadow(0 0 20px white);
+            background-color: white;
+        }
+
+        #splat {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            background: radial-gradient(circle, #ffffff, #00ffff 40%, transparent 80%);
+            border-radius: 50%;
+            box-shadow: 0 0 20px 10px rgba(0, 255, 255, 0.6);
+            pointer-events: none;
+            opacity: 0;
+            transform: scale(0);
+            transition: opacity 0.1s, transform 0.1s;
+            z-index: 15;
+        }
+
+        #splat.active {
+            opacity: 1;
+            transform: scale(1) rotate(15deg);
+            animation: zapFlash 0.1s infinite alternate;
+        }
+
+        @keyframes zapFlash {
+            from { filter: brightness(1) drop-shadow(0 0 10px #0ff); }
+            to { filter: brightness(1.5) drop-shadow(0 0 20px #fff); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-4px, 4px); }
+            40% { transform: translate(4px, -4px); }
+            60% { transform: translate(-4px, -4px); }
+            80% { transform: translate(4px, 4px); }
+        }
+        .shake-screen { animation: shake 0.2s ease-in-out; }
+
+        /* Racket Styles */
+        #racket {
+            position: absolute;
+            width: 100px;
+            height: 250px;
+            pointer-events: none;
+            z-index: 20;
+            transform-origin: 50% 160px; /* Swing perfectly from handle */
+            display: none; /* Hidden by default */
+        }
+        
+        #racket.active {
+            display: block; /* Visible during gameplay */
+        }
+
+        /* UI Overhaul Styles */
+        .ui-panel {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 40;
+            background: rgba(2, 6, 23, 0.7);
+            backdrop-filter: blur(12px);
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        .ui-panel.visible {
+            opacity: 1; pointer-events: auto;
+        }
+        
+        /* Modal Window Box */
+        .modal-box {
+            background: linear-gradient(145deg, #1e293b, #0f172a);
+            border: 4px solid #334155;
+            border-radius: 2rem;
+            padding: 2.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), inset 0 2px 4px rgba(255,255,255,0.1);
+            display: flex; flex-direction: column; align-items: center;
+            transform: scale(0.9);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .ui-panel.visible .modal-box {
+            transform: scale(1);
+        }
+
+        /* 3D Arcade Buttons */
+        .game-btn {
+            font-family: 'Poppins', sans-serif;
+            padding: 1rem 2.5rem; 
+            border-radius: 9999px; 
+            font-weight: 900; 
+            text-transform: uppercase;
+            letter-spacing: 0.1em; 
+            cursor: pointer; 
+            pointer-events: auto; 
+            text-align: center;
+            transition: all 0.1s;
+            display: flex; justify-content: center; align-items: center; gap: 0.5rem;
+            border: 2px solid transparent;
+            border-bottom-width: 6px;
+        }
+        .game-btn:active {
+            transform: translateY(4px);
+            border-bottom-width: 2px;
+            margin-top: 4px;
+        }
+
+        .btn-primary { 
+            background: linear-gradient(to bottom, #60a5fa, #3b82f6); 
+            color: white; 
+            border-color: #1d4ed8; 
+            text-shadow: 0 2px 2px rgba(0,0,0,0.3);
+        }
+        .btn-primary:hover { background: linear-gradient(to bottom, #93c5fd, #60a5fa); }
+        
+        .btn-success { 
+            background: linear-gradient(to bottom, #34d399, #10b981); 
+            color: white; 
+            border-color: #047857; 
+            text-shadow: 0 2px 2px rgba(0,0,0,0.3);
+        }
+        .btn-success:hover { background: linear-gradient(to bottom, #6ee7b7, #34d399); }
+        
+        .btn-warning { 
+            background: linear-gradient(to bottom, #fbbf24, #f59e0b); 
+            color: white; 
+            border-color: #b45309; 
+            text-shadow: 0 2px 2px rgba(0,0,0,0.3);
+        }
+        .btn-warning:hover { background: linear-gradient(to bottom, #fcd34d, #fbbf24); }
+
+        .btn-gray {
+            background: linear-gradient(to bottom, #94a3b8, #64748b); 
+            color: white; 
+            border-color: #334155; 
+        }
+        .btn-gray:hover { background: linear-gradient(to bottom, #cbd5e1, #94a3b8); }
+
+        /* HUD Pills */
+        .hud-pill {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(8px);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 9999px;
+            padding: 0.5rem 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        /* Floating Animation for Title */
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(-2deg); }
+            50% { transform: translateY(-10px) rotate(2deg); }
+        }
+        .logo-float { animation: float 3s ease-in-out infinite; }
+        
+        .text-3d {
+            text-shadow: 0 1px 0 #0284c7, 0 2px 0 #0369a1, 0 3px 0 #075985, 0 4px 0 #0c4a6e, 0 5px 10px rgba(0,0,0,0.5);
+        }
+
+        /* Upgrade Cards */
+        .upgrade-card {
+            background: linear-gradient(180deg, #1e293b, #0f172a);
+            border: 3px solid #334155;
+            border-radius: 1.5rem;
+            padding: 1.5rem;
+            width: 100%;
+            max-width: 280px;
+            text-align: center;
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+        .upgrade-card::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 4px;
+        }
+        #card-size::before { background: #3b82f6; }
+        #card-power::before { background: #a855f7; }
+
+        .upgrade-card:hover { transform: translateY(-5px); border-color: #475569; box-shadow: 0 10px 20px rgba(0,0,0,0.5); }
+        .upgrade-card.maxed { border-color: #10b981; }
+        .upgrade-card.maxed::before { background: #10b981; }
+        
+        /* Boss Health Bar */
+        #boss-health-container {
+            width: 90%; max-width: 500px; height: 24px;
+            background: #1e293b; border-radius: 12px;
+            border: 3px solid #0f172a; overflow: hidden;
+            display: none; margin: 15px auto 0; box-shadow: 0 0 15px rgba(168, 85, 247, 0.6);
+            position: relative;
+        }
+        #boss-health-bar {
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, #ec4899, #a855f7, #6366f1);
+            background-size: 200% 200%;
+            animation: gradientShift 2s ease infinite;
+            transition: width 0.1s ease-out;
+        }
+        @keyframes gradientShift { 0% {background-position: 0% 50%} 50% {background-position: 100% 50%} 100% {background-position: 0% 50%} }
+
+        /* Pulse for low time */
+        @keyframes pulseRed { 0%, 100% { color: #f87171; text-shadow: 0 0 10px rgba(248, 113, 113, 0.5); } 50% { color: #dc2626; text-shadow: 0 0 20px rgba(220, 38, 38, 0.8); } }
+        .time-warning { animation: pulseRed 1s infinite; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="fly" class="hidden"></div>
+        <div id="splat"></div>
+
+        <div id="racket">
+            <svg viewBox="0 0 100 250" style="width: 100%; height: 100%; filter: drop-shadow(8px 12px 10px rgba(0,0,0,0.7));">
+                <!-- Handle -->
+                <rect x="40" y="160" width="20" height="80" rx="10" fill="#1e293b" />
+                <rect x="42" y="165" width="16" height="70" rx="8" fill="#3b82f6" id="racket-color" />
+                <circle cx="50" cy="225" r="5" fill="#1e293b" />
+                <!-- Neck -->
+                <path d="M 45 160 L 25 120 M 55 160 L 75 120" stroke="#3b82f6" id="racket-neck" stroke-width="8" stroke-linecap="round" fill="none"/>
+                <!-- Grid (Mesh) -->
+                <g stroke="#94a3b8" stroke-width="2" opacity="0.8" id="racket-mesh">
+                    <line x1="20" y1="70" x2="20" y2="100" /><line x1="30" y1="40" x2="30" y2="110" />
+                    <line x1="40" y1="30" x2="40" y2="120" /><line x1="50" y1="25" x2="50" y2="125" />
+                    <line x1="60" y1="30" x2="60" y2="120" /><line x1="70" y1="40" x2="70" y2="110" />
+                    <line x1="80" y1="70" x2="80" y2="100" /><line x1="25" y1="40" x2="75" y2="40" />
+                    <line x1="15" y1="50" x2="85" y2="50" /><line x1="10" y1="60" x2="90" y2="60" />
+                    <line x1="5" y1="70" x2="95" y2="70" /><line x1="5" y1="80" x2="95" y2="80" />
+                    <line x1="10" y1="90" x2="90" y2="90" /><line x1="15" y1="100" x2="85" y2="100" />
+                    <line x1="25" y1="110" x2="75" y2="110" />
+                </g>
+                <!-- Head Rim -->
+                <ellipse cx="50" cy="75" rx="45" ry="55" fill="none" stroke="#3b82f6" id="racket-rim" stroke-width="8" />
+                <ellipse cx="50" cy="75" rx="45" ry="55" fill="none" stroke="#60a5fa" stroke-width="2" />
+            </svg>
+        </div>
+
+        <div id="hud-layer" class="absolute top-0 left-0 w-full p-4 md:p-6 pointer-events-none z-30 hidden flex-col">
+            <div class="flex justify-between items-start w-full text-white font-bold text-lg md:text-xl">
+                <div class="flex flex-col gap-2">
+                    <div class="hud-pill border-blue-400/30">
+                        <span class="text-blue-300 uppercase tracking-widest text-sm">Level</span>
+                        <span id="hud-level" class="text-2xl">1</span>
+                    </div>
+                    <div class="hud-pill border-green-400/30">
+                        <span>🪰</span>
+                        <span id="hud-kills" class="text-green-400 text-2xl">0</span>
+                        <span class="text-gray-400 mx-1">/</span>
+                        <span id="hud-target" class="text-gray-300">10</span>
+                    </div>
+                </div>
+                <div class="flex flex-col items-end gap-2">
+                    <div class="hud-pill border-yellow-400/30">
+                        <span>🪙</span>
+                        <span id="hud-coins" class="text-yellow-400 text-2xl">0</span>
+                    </div>
+                    <div class="hud-pill border-red-400/30">
+                        <span>⏱️</span>
+                        <span id="hud-time" class="text-white text-2xl w-8 text-center">30</span>
+                    </div>
+                </div>
+            </div>
+            <div id="boss-health-container">
+                <div id="boss-health-bar"></div>
+                <div class="absolute inset-0 flex items-center justify-center text-xs font-black text-white/70 uppercase tracking-widest">Boss Health</div>
+            </div>
+        </div>
+
+        <!-- Main Menu -->
+        <div id="main-menu" class="ui-panel visible">
+            <div class="modal-box pt-12 pb-10">
+                <h1 class="text-6xl md:text-8xl font-black text-transparent bg-clip-text bg-gradient-to-b from-blue-300 via-blue-500 to-indigo-600 mb-2 text-center tracking-tighter logo-float text-3d pb-2">SHOO FLY!</h1>
+                <p class="text-blue-200 mb-10 text-xl md:text-2xl tracking-widest font-bold bg-blue-900/50 px-6 py-2 rounded-full border border-blue-500/30">ULTIMATE EDITION</p>
+                
+                <div class="flex flex-col gap-4 w-64 mb-8">
+                    <button onclick="startGame()" class="game-btn btn-primary text-2xl py-4">▶ Play Game</button>
+                    <button onclick="showPanel('upgrade-panel')" class="game-btn btn-warning py-3">🛠️ Upgrades</button>
+                </div>
+                
+                <div class="w-full bg-slate-800/80 rounded-xl p-4 flex justify-around items-center border border-slate-700">
+                    <div class="text-center">
+                        <div class="text-slate-400 text-sm uppercase tracking-wider font-bold">Level</div>
+                        <div class="text-2xl font-black text-white" id="menu-level">1<span class="text-sm text-slate-500 font-normal">/100</span></div>
+                    </div>
+                    <div class="w-px h-10 bg-slate-700"></div>
+                    <div class="text-center">
+                        <div class="text-slate-400 text-sm uppercase tracking-wider font-bold">Total Coins</div>
+                        <div class="text-2xl font-black text-yellow-400 flex items-center justify-center gap-1"><span>🪙</span> <span id="menu-coins">0</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Upgrade Panel -->
+        <div id="upgrade-panel" class="ui-panel">
+            <div class="modal-box w-11/12 max-w-4xl px-4 py-8 md:p-10">
+                <div class="flex justify-between items-center w-full mb-8">
+                    <h2 class="text-4xl font-black text-white text-3d">UPGRADES</h2>
+                    <div class="bg-slate-800 border-2 border-yellow-500/50 rounded-full px-6 py-2 flex items-center gap-2 shadow-lg">
+                        <span class="text-xl">🪙</span>
+                        <span id="upg-coins" class="text-yellow-400 text-2xl font-black">0</span>
+                    </div>
+                </div>
+                
+                <div class="flex flex-col md:flex-row gap-6 mb-8 w-full justify-center items-stretch">
+                    <!-- Size Upgrade -->
+                    <div class="upgrade-card flex flex-col items-center" id="card-size">
+                        <div class="text-5xl mb-2">🏓</div>
+                        <h3 class="text-2xl font-black text-blue-400 mb-1">Racket Size</h3>
+                        <p class="text-gray-400 text-sm mb-6 font-medium">Increases hit area. Easier to zap!</p>
+                        
+                        <div class="w-full mt-auto">
+                            <div class="flex justify-between text-xs font-bold text-gray-400 mb-1 px-1">
+                                <span>Lvl <span id="lvl-num-size">1</span></span>
+                                <span>Max</span>
+                            </div>
+                            <div class="w-full bg-gray-800 h-3 rounded-full mb-4 border border-gray-700 overflow-hidden">
+                                <div id="bar-size" class="bg-gradient-to-r from-blue-600 to-blue-400 h-full rounded-full transition-all duration-300" style="width: 25%"></div>
+                            </div>
+                            <button id="btn-upg-size" onclick="buyUpgrade('size')" class="game-btn btn-primary w-full flex justify-between items-center text-sm py-3">
+                                <span>UPGRADE</span>
+                                <span class="text-yellow-300 bg-black/20 px-2 py-1 rounded font-black flex items-center gap-1"><span id="cost-size">50</span>🪙</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Power Upgrade -->
+                    <div class="upgrade-card flex flex-col items-center" id="card-power">
+                        <div class="text-5xl mb-2">⚡</div>
+                        <h3 class="text-2xl font-black text-purple-400 mb-1">Zap Power</h3>
+                        <p class="text-gray-400 text-sm mb-6 font-medium">Deals massive damage to Boss Flies.</p>
+                        
+                        <div class="w-full mt-auto">
+                            <div class="flex justify-between text-xs font-bold text-gray-400 mb-1 px-1">
+                                <span>Lvl <span id="lvl-num-power">1</span></span>
+                                <span>Max</span>
+                            </div>
+                            <div class="w-full bg-gray-800 h-3 rounded-full mb-4 border border-gray-700 overflow-hidden">
+                                <div id="bar-power" class="bg-gradient-to-r from-purple-600 to-purple-400 h-full rounded-full transition-all duration-300" style="width: 25%"></div>
+                            </div>
+                            <button id="btn-upg-power" onclick="buyUpgrade('power')" class="game-btn w-full flex justify-between items-center text-sm py-3" style="background: linear-gradient(to bottom, #a855f7, #7e22ce); border-color: #581c87; color:white;">
+                                <span>UPGRADE</span>
+                                <span class="text-yellow-300 bg-black/20 px-2 py-1 rounded font-black flex items-center gap-1"><span id="cost-power">100</span>🪙</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <button onclick="showPanel('main-menu')" class="game-btn btn-gray py-3 px-10">⬅ Back to Menu</button>
+            </div>
+        </div>
+
+        <!-- Result Screen -->
+        <div id="result-panel" class="ui-panel">
+            <div class="modal-box text-center p-10 min-w-[320px]">
+                <div id="result-icon" class="text-6xl mb-4">🏆</div>
+                <h2 id="result-title" class="text-5xl font-black text-white mb-2 text-3d uppercase">LEVEL CLEARED!</h2>
+                <p id="result-subtitle" class="text-gray-400 font-bold tracking-widest mb-8">GREAT JOB, ZAPPER!</p>
+                
+                <div id="result-stats" class="w-full bg-slate-800/80 rounded-2xl p-6 mb-8 border border-slate-700 text-left">
+                    <div class="flex justify-between items-center border-b border-slate-700 pb-3 mb-3">
+                        <span class="text-slate-300 font-bold">Flies Zapped</span>
+                        <span class="text-2xl font-black text-white flex items-center gap-2"><span id="res-zaps">0</span> 🪰</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-300 font-bold">Coins Earned</span>
+                        <span class="text-2xl font-black text-yellow-400 flex items-center gap-2"><span id="res-coins">0</span> 🪙</span>
+                    </div>
+                </div>
+                
+                <div class="flex flex-col gap-4 w-full">
+                    <button id="btn-next-retry" onclick="startLevel()" class="game-btn btn-success text-xl py-4">▶ Next Level</button>
+                    <button onclick="showPanel('main-menu')" class="game-btn btn-gray py-3">🏠 Main Menu</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Player Data (Try loading from local storage)
+        let player = {
+            level: 1,
+            coins: 0,
+            upgrades: { size: 0, power: 0 } // 0 to 3
+        };
+
+        // Upgrade Definitions
+        const UPGRADES = {
+            size: [
+                { cost: 50, radius: 60, scale: 1 },    // Lvl 0
+                { cost: 150, radius: 80, scale: 1.1 }, // Lvl 1
+                { cost: 400, radius: 100, scale: 1.25 },// Lvl 2
+                { cost: null, radius: 120, scale: 1.4 } // Lvl 3 (Max)
+            ],
+            power: [
+                { cost: 100, dmg: 1 },    // Lvl 0
+                { cost: 250, dmg: 2 },    // Lvl 1
+                { cost: 600, dmg: 4 },    // Lvl 2
+                { cost: null, dmg: 7 }    // Lvl 3 (Max)
+            ]
+        };
+
+        // Current Level State
+        let state = {
+            isPlaying: false,
+            targetKills: 0,
+            currentKills: 0,
+            timeLeft: 0,
+            isBoss: false,
+            bossMaxHealth: 0,
+            bossHealth: 0,
+            earnedCoins: 0
+        };
+
+        // Animation & Position variables
+        let gameInterval, animationFrameId;
+        let flyX, flyY, startX, startY, endX, endY, cp1X, cp1Y, cp2X, cp2Y;
+        let startTime = 0;
+        let flySpeed = 400; 
+        let mouseX = window.innerWidth / 2;
+        let mouseY = window.innerHeight / 2;
+
+        // --- AUDIO SYSTEM (Tone.js) ---
+        const sfx = {
+            initialized: false,
+            init() {
+                if (this.initialized) return;
+                Tone.start();
+                
+                // Custom Audio Synthesizers
+                this.uiSynth = new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.01, decay: 0.1, sustain: 0, release: 0.1 } }).toDestination();
+                this.coinSynth = new Tone.Synth({ oscillator: { type: 'square' }, envelope: { attack: 0.01, decay: 0.2, sustain: 0, release: 0.1 } }).toDestination();
+                this.swingSynth = new Tone.NoiseSynth({ noise: { type: 'pink' }, envelope: { attack: 0.02, decay: 0.1, sustain: 0 } }).toDestination();
+                this.zapSynth = new Tone.Synth({ oscillator: { type: 'sawtooth' }, envelope: { attack: 0.01, decay: 0.1, sustain: 0, release: 0.1 } }).toDestination();
+                this.bossHitSynth = new Tone.MembraneSynth({ pitchDecay: 0.05, octaves: 4, envelope: { attack: 0.01, decay: 0.4, sustain: 0, release: 0.1 } }).toDestination();
+                
+                this.initialized = true;
+            },
+            playUI() { if(this.initialized) this.uiSynth.triggerAttackRelease("C6", "32n"); },
+            playCoin() { if(this.initialized) { this.coinSynth.triggerAttackRelease("B5", "16n"); this.coinSynth.triggerAttackRelease("E6", "16n", Tone.now() + 0.1); } },
+            playSwing() { if(this.initialized) this.swingSynth.triggerAttackRelease("32n"); },
+            playZap() { 
+                if(!this.initialized) return; 
+                this.zapSynth.triggerAttackRelease("C5", "16n");
+                this.zapSynth.frequency.rampTo("C2", 0.1);
+            },
+            playBossHit() { if(this.initialized) this.bossHitSynth.triggerAttackRelease("C2", "8n"); },
+            playWin() {
+                if(!this.initialized) return;
+                const now = Tone.now();
+                this.uiSynth.triggerAttackRelease("C5", "8n", now);
+                this.uiSynth.triggerAttackRelease("E5", "8n", now + 0.15);
+                this.uiSynth.triggerAttackRelease("G5", "8n", now + 0.3);
+                this.uiSynth.triggerAttackRelease("C6", "4n", now + 0.45);
+            },
+            playLose() {
+                if(!this.initialized) return;
+                const now = Tone.now();
+                this.zapSynth.triggerAttackRelease("C4", "8n", now);
+                this.zapSynth.frequency.rampTo("C3", 0.2);
+                this.zapSynth.triggerAttackRelease("G3", "8n", now + 0.3);
+                this.zapSynth.frequency.rampTo("G2", 0.2);
+            }
+        };
+
+        // DOM Elements
+        const DOM = {
+            container: document.getElementById('game-container'),
+            fly: document.getElementById('fly'),
+            splat: document.getElementById('splat'),
+            racket: document.getElementById('racket'),
+            racketMesh: document.getElementById('racket-mesh'),
+            racketRim: document.getElementById('racket-rim'),
+            racketColor: document.getElementById('racket-color'),
+            racketNeck: document.getElementById('racket-neck'),
+            hud: document.getElementById('hud-layer'),
+            bossHealthContainer: document.getElementById('boss-health-container'),
+            bossHealthBar: document.getElementById('boss-health-bar'),
+            panels: {
+                'main-menu': document.getElementById('main-menu'),
+                'upgrade-panel': document.getElementById('upgrade-panel'),
+                'result-panel': document.getElementById('result-panel')
+            }
+        };
+
+        function init() {
+            loadProgress();
+            updateMenuUI();
+            updateUpgradeUI();
+            applyRacketVisuals();
+            showPanel('main-menu');
+            
+            // Browsers require user interaction before playing audio
+            const initAudio = () => { sfx.init(); document.removeEventListener('click', initAudio); document.removeEventListener('touchstart', initAudio); };
+            document.addEventListener('click', initAudio);
+            document.addEventListener('touchstart', initAudio);
+        }
+
+        function saveProgress() {
+            try {
+                localStorage.setItem('shooFlySave', JSON.stringify(player));
+            } catch (e) { console.log('Saving disabled in this environment.'); }
+        }
+
+        function loadProgress() {
+            try {
+                const saved = localStorage.getItem('shooFlySave');
+                if (saved) {
+                    player = { ...player, ...JSON.parse(saved) };
+                    // Cap level at 100
+                    if (player.level > 100) player.level = 100;
+                }
+            } catch (e) { console.log('Loading disabled.'); }
+        }
+
+        function showPanel(panelId) {
+            sfx.playUI(); // Play UI button sound
+            
+            // Hide all panels
+            Object.values(DOM.panels).forEach(p => {
+                p.classList.remove('visible');
+                // Ensure z-index doesn't block game when hidden
+                setTimeout(() => p.style.display = p.classList.contains('visible') ? 'flex' : 'none', 300);
+            });
+            
+            DOM.hud.classList.add('hidden');
+            DOM.racket.classList.remove('active');
+            DOM.fly.classList.add('hidden');
+            
+            if (panelId) {
+                const panel = DOM.panels[panelId];
+                panel.style.display = 'flex';
+                // Trigger reflow
+                void panel.offsetWidth;
+                panel.classList.add('visible');
+                
+                if(panelId === 'main-menu') updateMenuUI();
+                if(panelId === 'upgrade-panel') updateUpgradeUI();
+            }
+        }
+
+        function updateMenuUI() {
+            document.getElementById('menu-level').innerText = player.level;
+            document.getElementById('menu-coins').innerText = player.coins;
+        }
+
+        function updateUpgradeUI() {
+            document.getElementById('upg-coins').innerText = player.coins;
+            
+            ['size', 'power'].forEach(type => {
+                const lvl = player.upgrades[type];
+                const upgData = UPGRADES[type][lvl];
+                const btn = document.getElementById(`btn-upg-${type}`);
+                const costSpan = document.getElementById(`cost-${type}`);
+                const bar = document.getElementById(`bar-${type}`);
+                const card = document.getElementById(`card-${type}`);
+                const lvlNum = document.getElementById(`lvl-num-${type}`);
+                
+                lvlNum.innerText = lvl + 1;
+                bar.style.width = `${(lvl + 1) * 25}%`;
+                
+                if (upgData.cost === null) { // Max level
+                    btn.disabled = true;
+                    btn.classList.add('opacity-50', 'cursor-not-allowed', 'grayscale');
+                    btn.innerHTML = `<span class="mx-auto">MAXED OUT</span>`;
+                    card.classList.add('maxed');
+                    lvlNum.innerText = "MAX";
+                } else {
+                    costSpan.innerText = upgData.cost;
+                    if (player.coins >= upgData.cost) {
+                        btn.disabled = false;
+                        btn.classList.remove('opacity-50', 'cursor-not-allowed', 'grayscale');
+                    } else {
+                        btn.disabled = true;
+                        btn.classList.add('opacity-50', 'cursor-not-allowed', 'grayscale');
+                    }
+                }
+            });
+        }
+
+        function buyUpgrade(type) {
+            const lvl = player.upgrades[type];
+            const cost = UPGRADES[type][lvl].cost;
+            
+            if (cost && player.coins >= cost) {
+                player.coins -= cost;
+                player.upgrades[type]++;
+                saveProgress();
+                updateUpgradeUI();
+                applyRacketVisuals();
+                sfx.playCoin(); // Play purchase sound
+            }
+        }
+
+        function applyRacketVisuals() {
+            const sizeLvl = player.upgrades.size;
+            const powerLvl = player.upgrades.power;
+            const scale = UPGRADES.size[sizeLvl].scale;
+            
+            // Visual changes based on power level
+            const colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444']; // Blue, Green, Yellow, Red
+            const col = colors[powerLvl];
+            
+            DOM.racketColor.setAttribute('fill', col);
+            DOM.racketRim.setAttribute('stroke', col);
+            DOM.racketNeck.setAttribute('stroke', col);
+            
+            // Note: Transform scale applied during movement update to avoid overriding hover effects
+        }
+
+        function startGame() {
+            showPanel(null); // Hide all menus
+            DOM.hud.classList.remove('hidden');
+            DOM.hud.classList.add('flex');
+            DOM.racket.classList.add('active');
+            
+            startLevel();
+        }
+
+        function startLevel() {
+            showPanel(null);
+            DOM.hud.classList.remove('hidden');
+            DOM.hud.classList.add('flex');
+            DOM.racket.classList.add('active');
+
+            // Determine level parameters
+            state.isPlaying = true;
+            state.isBoss = (player.level % 5 === 0);
+            state.currentKills = 0;
+            state.earnedCoins = 0;
+            
+            document.getElementById('hud-level').innerText = player.level;
+            document.getElementById('hud-coins').innerText = player.coins;
+
+            if (state.isBoss) {
+                state.targetKills = 1;
+                // Base health 10 + scaling
+                state.bossMaxHealth = Math.floor(10 + (player.level * 1.5)); 
+                state.bossHealth = state.bossMaxHealth;
+                state.timeLeft = 15 + Math.floor(player.level / 2); // Plenty of time for boss
+                
+                DOM.bossHealthContainer.style.display = 'block';
+                DOM.bossHealthBar.style.width = '100%';
+                
+                DOM.fly.classList.add('boss');
+                flySpeed = 500 - (player.level * 2); // Boss speed
+            } else {
+                state.targetKills = 10 + Math.floor(Math.random() * 6); // 10 to 15 flies
+                // Time scales down as level goes up. Base 3s per fly, min 1s.
+                let secPerFly = Math.max(1.0, 3.0 - (player.level * 0.02));
+                state.timeLeft = Math.ceil(state.targetKills * secPerFly);
+                
+                DOM.bossHealthContainer.style.display = 'none';
+                DOM.fly.classList.remove('boss');
+                
+                // Normal fly speed increases slightly with level
+                flySpeed = Math.max(150, 400 - (player.level * 2.5));
+            }
+            
+            updateHUD();
+            
+            // Initial spawn
+            DOM.fly.classList.remove('hidden');
+            flyX = window.innerWidth / 2;
+            flyY = window.innerHeight / 2;
+            generatePath();
+            
+            // Start loops
+            clearInterval(gameInterval);
+            gameInterval = setInterval(timerTick, 1000);
+            cancelAnimationFrame(animationFrameId);
+            startTime = performance.now();
+            animationFrameId = requestAnimationFrame(animateFly);
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-kills').innerText = state.currentKills;
+            document.getElementById('hud-target').innerText = state.targetKills;
+            document.getElementById('hud-time').innerText = state.timeLeft;
+            
+            const timeEl = document.getElementById('hud-time');
+            if (state.timeLeft <= 5) {
+                timeEl.parentElement.classList.add('time-warning');
+            } else {
+                timeEl.parentElement.classList.remove('time-warning');
+            }
+        }
+
+        function timerTick() {
+            if (!state.isPlaying) return;
+            state.timeLeft--;
+            updateHUD();
+            
+            if (state.timeLeft <= 0) {
+                endGame(false);
+            }
+        }
+
+        function getRandomPos(max) {
+            const padding = 50;
+            return Math.random() * (max - padding * 2) + padding;
+        }
+
+        function generatePath() {
+            startX = flyX; startY = flyY;
+            endX = getRandomPos(window.innerWidth);
+            endY = getRandomPos(window.innerHeight);
+            cp1X = getRandomPos(window.innerWidth);
+            cp1Y = getRandomPos(window.innerHeight);
+            cp2X = getRandomPos(window.innerWidth);
+            cp2Y = getRandomPos(window.innerHeight);
+            startTime = performance.now();
+        }
+
+        function cubicBezier(t, p0, p1, p2, p3) {
+            const u = 1 - t, tt = t * t, uu = u * u, uuu = uu * u, ttt = tt * t;
+            return (uuu * p0) + (3 * uu * t * p1) + (3 * u * tt * p2) + (ttt * p3);
+        }
+
+        function animateFly(timestamp) {
+            if (!state.isPlaying) return;
+            
+            let t = (timestamp - startTime) / flySpeed;
+            if (t > 1) t = 1;
+
+            flyX = cubicBezier(t, startX, cp1X, cp2X, endX);
+            flyY = cubicBezier(t, startY, cp1Y, cp2Y, endY);
+            
+            // Adjust center offset based on if boss (30px) or normal (10px)
+            const offset = state.isBoss ? 30 : 10;
+            DOM.fly.style.transform = `translate(${flyX - offset}px, ${flyY - offset}px)`;
+
+            if (t === 1) {
+                generatePath(); // Instantly chain next movement (No pauses anymore!)
+            }
+            
+            animationFrameId = requestAnimationFrame(animateFly);
+        }
+
+        // Mouse/Touch Tracking
+        function updateRacketPos() {
+            const scale = UPGRADES.size[player.upgrades.size].scale;
+            // Center the round mesh of the racket exactly on the cursor/finger
+            DOM.racket.style.left = `${mouseX - 50}px`;
+            DOM.racket.style.top = `${mouseY - 75}px`;
+            
+            // Keep swing transform but apply base scale
+            if(!DOM.racket.classList.contains('swing')) {
+                DOM.racket.style.transform = `scale(${scale})`;
+            }
+        }
+
+        ['mousemove', 'touchmove'].forEach(evt => {
+            document.addEventListener(evt, e => {
+                if (!state.isPlaying) return;
+                const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+                const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+                if (clientX !== undefined) mouseX = clientX;
+                if (clientY !== undefined) mouseY = clientY;
+                updateRacketPos();
+            }, { passive: true });
+        });
+
+        // Hitting logic
+        function handleAttack(e) {
+            if (!state.isPlaying || e.target.closest('.ui-panel') || e.target.closest('#hud-layer')) return;
+            if (e.cancelable) e.preventDefault();
+
+            // Sync pos immediately on tap
+            const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+            const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+            if (clientX !== undefined) mouseX = clientX;
+            if (clientY !== undefined) mouseY = clientY;
+            updateRacketPos();
+
+            // Swing Animation (Combine with size scale)
+            const scale = UPGRADES.size[player.upgrades.size].scale;
+            DOM.racket.style.transform = `rotate(-35deg) scale(${scale * 0.9})`;
+            sfx.playSwing(); // Play racket swing whoosh
+
+            setTimeout(() => {
+                if(state.isPlaying) DOM.racket.style.transform = `scale(${scale})`;
+            }, 100);
+
+            // Hit Detection Math
+            const distance = Math.hypot(mouseX - flyX, mouseY - flyY);
+            const hitRadius = UPGRADES.size[player.upgrades.size].radius;
+
+            if (distance <= hitRadius) {
+                processHit();
+            }
+        }
+
+        DOM.container.addEventListener('mousedown', handleAttack);
+        DOM.container.addEventListener('touchstart', handleAttack, { passive: false });
+
+        function processHit() {
+            const dmg = UPGRADES.power[player.upgrades.power].dmg;
+            
+            showSplat(flyX, flyY);
+            DOM.container.classList.add('shake-screen');
+            setTimeout(() => DOM.container.classList.remove('shake-screen'), 200);
+
+            if (state.isBoss) {
+                sfx.playBossHit(); // Play heavier thud for boss
+                
+                state.bossHealth -= dmg;
+                DOM.bossHealthBar.style.width = `${Math.max(0, (state.bossHealth / state.bossMaxHealth) * 100)}%`;
+                
+                if (state.bossHealth <= 0) {
+                    killFly(true); // Killed boss
+                } else {
+                    // Flash effect and slight speedup
+                    DOM.fly.classList.add('hit-flash');
+                    setTimeout(() => DOM.fly.classList.remove('hit-flash'), 100);
+                    // Make erratic jump
+                    generatePath(); 
+                    flySpeed = Math.max(100, flySpeed - 10); 
+                    
+                    // Small coin reward for hitting boss
+                    addCoins(1); 
+                }
+            } else {
+                sfx.playZap(); // Play normal fly electric zap
+                killFly(false);
+            }
+        }
+
+        function killFly(isBossKill) {
+            state.currentKills++;
+            updateHUD();
+            
+            let reward = isBossKill ? 50 : 2; // Coins
+            addCoins(reward);
+
+            if (state.currentKills >= state.targetKills) {
+                endGame(true);
+            } else {
+                // Instantly respawn regular fly somewhere else
+                flyX = getRandomPos(window.innerWidth);
+                flyY = getRandomPos(window.innerHeight);
+                generatePath();
+            }
+        }
+        
+        function addCoins(amount) {
+            state.earnedCoins += amount;
+            player.coins += amount;
+            document.getElementById('hud-coins').innerText = player.coins;
+        }
+
+        function showSplat(x, y) {
+            DOM.splat.style.left = `${x - 30}px`;
+            DOM.splat.style.top = `${y - 30}px`;
+            DOM.splat.classList.add('active');
+            setTimeout(() => DOM.splat.classList.remove('active'), 200);
+        }
+
+        function endGame(won) {
+            state.isPlaying = false;
+            clearInterval(gameInterval);
+            cancelAnimationFrame(animationFrameId);
+            DOM.fly.classList.add('hidden');
+            
+            const title = document.getElementById('result-title');
+            const subtitle = document.getElementById('result-subtitle');
+            const icon = document.getElementById('result-icon');
+            const btnNext = document.getElementById('btn-next-retry');
+            
+            document.getElementById('res-zaps').innerText = state.currentKills;
+            
+            if (won) {
+                sfx.playWin(); // Play victory fanfare
+                
+                icon.innerText = state.isBoss ? "👑" : "🏆";
+                title.innerText = state.isBoss ? "BOSS DEFEATED!" : "LEVEL CLEARED!";
+                title.className = "text-4xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-green-300 to-emerald-600 mb-2 text-3d uppercase";
+                subtitle.innerText = "GREAT JOB, ZAPPER!";
+                
+                btnNext.innerHTML = "▶ Next Level";
+                btnNext.className = "game-btn btn-success text-xl py-4";
+                
+                // Level completion bonus
+                const bonus = 10 + (player.level * 2);
+                addCoins(bonus);
+                document.getElementById('res-coins').innerText = state.earnedCoins;
+                
+                if (player.level < 100) player.level++;
+                saveProgress();
+                
+            } else {
+                sfx.playLose(); // Play game over / fail sound
+                
+                icon.innerText = "💀";
+                title.innerText = "TIME'S UP!";
+                title.className = "text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-red-400 to-red-700 mb-2 text-3d uppercase";
+                subtitle.innerText = "THE FLIES WIN THIS ROUND...";
+                
+                btnNext.innerHTML = "🔄 Retry Level";
+                btnNext.className = "game-btn btn-warning text-xl py-4";
+                document.getElementById('res-coins').innerText = state.earnedCoins;
+                saveProgress(); 
+            }
+            
+            setTimeout(() => showPanel('result-panel'), 500);
+        }
+
+        // Start App
+        window.addEventListener('load', init);
+        
+        // Handle Resize
+        window.addEventListener('resize', () => {
+            if (state.isPlaying) generatePath(); // Keep fly in bounds
+        });
+
+    </script>
+</body>
+</html>

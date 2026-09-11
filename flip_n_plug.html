@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flip 'n' Plug</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #050510;
+            font-family: 'Share Tech Mono', monospace;
+            color: #00ffff;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Neon styling for elements */
+        .neon-box {
+            border: 2px solid #00ffff;
+            box-shadow: 0 0 5px #00ffff, inset 0 0 5px #00ffff;
+            background: rgba(0, 255, 255, 0.05);
+        }
+
+        .neon-text {
+            text-shadow: 0 0 5px #00ffff, 0 0 10px #00ffff;
+        }
+
+        .neon-red {
+            border-color: #ff0055;
+            box-shadow: 0 0 5px #ff0055, inset 0 0 5px #ff0055;
+            color: #ff0055;
+            text-shadow: 0 0 5px #ff0055, 0 0 10px #ff0055;
+        }
+
+        /* Game Elements */
+        #port-container {
+            position: absolute;
+            top: 10%;
+            width: 120px;
+            height: 50px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .usb-port {
+            width: 100px;
+            height: 30px;
+            border: 3px solid #00ffff;
+            border-radius: 4px;
+            position: relative;
+            box-shadow: 0 0 10px #00ffff, inset 0 0 10px #00ffff;
+            background-color: #111;
+            transition: all 0.2s ease;
+        }
+
+        /* The inner plastic piece of the port */
+        .port-inner {
+            position: absolute;
+            width: 80px;
+            height: 12px;
+            background-color: #00ffff;
+            box-shadow: 0 0 5px #00ffff;
+            left: 10px;
+            transition: top 0.3s ease, bottom 0.3s ease;
+        }
+        
+        .port-up .port-inner { top: 4px; bottom: auto; }
+        .port-down .port-inner { bottom: 4px; top: auto; }
+
+        #stick-container {
+            position: absolute;
+            bottom: 0;
+            width: 80px;
+            height: 150px;
+            transition: transform 0.1s ease; /* Smooth rotation */
+            will-change: transform, bottom;
+        }
+
+        .usb-stick {
+            width: 60px;
+            height: 120px;
+            border: 3px solid #ff00ff;
+            border-radius: 4px;
+            margin: 0 auto;
+            position: relative;
+            box-shadow: 0 0 10px #ff00ff, inset 0 0 10px #ff00ff;
+            background-color: rgba(255, 0, 255, 0.1);
+        }
+
+        /* The metal connector of the stick */
+        .stick-connector {
+            position: absolute;
+            top: -30px;
+            left: 5px;
+            width: 50px;
+            height: 30px;
+            border: 2px solid #ff00ff;
+            border-bottom: none;
+            box-shadow: 0 -5px 10px rgba(255, 0, 255, 0.5);
+            background-color: #222;
+        }
+
+        /* The symbol/holes on the stick to show orientation */
+        .stick-symbol {
+            position: absolute;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            transition: top 0.3s ease, bottom 0.3s ease;
+        }
+        
+        .symbol-hole {
+            width: 8px;
+            height: 8px;
+            background-color: #ff00ff;
+            border-radius: 2px;
+            box-shadow: 0 0 5px #ff00ff;
+        }
+
+        /* 
+           Orientation logic:
+           If port is 'up' (plastic on top), stick must be 'up' (holes/symbol on top) to fit.
+           When stick is flipped (rotated 180), the visual holes move to bottom.
+        */
+        .stick-up .stick-symbol { top: 10px; bottom: auto; }
+        /* Down state visually implies it's flipped, though rotation handles actual drawing */
+        
+        /* UI Overlays */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            box-sizing: border-box;
+            z-index: 20;
+        }
+
+        .score-board {
+            font-size: 2rem;
+            text-align: right;
+        }
+
+        .multiplier-text {
+            font-size: 1.2rem;
+            color: #ff00ff;
+            text-shadow: 0 0 5px #ff00ff;
+            transition: all 0.2s ease;
+        }
+
+        .controls-hint {
+            text-align: center;
+            font-size: 1.2rem;
+            opacity: 0.7;
+            margin-bottom: 20px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.3; }
+            50% { opacity: 0.8; }
+            100% { opacity: 0.3; }
+        }
+
+        #screens {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(5, 5, 16, 0.9);
+            z-index: 30;
+            transition: opacity 0.3s ease;
+        }
+
+        .screen-content {
+            text-align: center;
+            padding: 40px;
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+            pointer-events: auto;
+        }
+
+        .title {
+            font-size: 4rem;
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+        }
+
+        .subtitle {
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+            color: #ff00ff;
+            text-shadow: 0 0 5px #ff00ff;
+        }
+
+        .btn {
+            background: transparent;
+            color: #00ffff;
+            border: 2px solid #00ffff;
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            font-family: inherit;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: all 0.2s;
+            box-shadow: 0 0 10px #00ffff, inset 0 0 5px #00ffff;
+        }
+
+        .btn:hover {
+            background: #00ffff;
+            color: #050510;
+            box-shadow: 0 0 20px #00ffff;
+        }
+
+        .btn-pause {
+            background: transparent;
+            color: #00ffff;
+            border: 2px solid #00ffff;
+            border-radius: 5px;
+            width: 40px;
+            height: 40px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            box-shadow: 0 0 5px #00ffff, inset 0 0 5px #00ffff;
+        }
+
+        .btn-pause:hover {
+            background: rgba(0, 255, 255, 0.2);
+            box-shadow: 0 0 15px #00ffff;
+        }
+
+        .hidden {
+            display: none !important;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* Particle Effects Container */
+        #particles {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 25;
+        }
+
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: #00ffff;
+            border-radius: 50%;
+            box-shadow: 0 0 5px #00ffff;
+        }
+
+        /* Speed lines background */
+        #speed-lines {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0.1;
+        }
+        
+        .line {
+            position: absolute;
+            width: 2px;
+            background: #fff;
+            height: 100%;
+            animation: moveDown linear infinite;
+        }
+
+        @keyframes moveDown {
+            from { transform: translateY(-100%); }
+            to { transform: translateY(100%); }
+        }
+
+        /* Warning flash for wrong plug */
+        #flash {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #ff0055;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 50;
+            transition: opacity 0.1s;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        
+        <!-- Background Effect -->
+        <div id="speed-lines"></div>
+
+        <!-- Port at the top -->
+        <div id="port-container">
+            <div class="usb-port port-up" id="target-port">
+                <div class="port-inner"></div>
+            </div>
+        </div>
+
+        <!-- USB Stick moving up -->
+        <div id="stick-container" style="bottom: -200px;">
+            <div class="usb-stick stick-up" id="player-stick">
+                <div class="stick-connector"></div>
+                <div class="stick-symbol">
+                    <div class="symbol-hole"></div>
+                    <div class="symbol-hole"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Particles for success/fail -->
+        <div id="particles"></div>
+        <div id="flash"></div>
+
+        <!-- UI Overlay -->
+        <div id="ui-layer">
+            <div class="flex justify-between items-start w-full">
+                <div class="level-board neon-text">
+                    LEVEL: <span id="level-display">1</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="score-board neon-text">
+                        SCORE: <span id="score-display">0</span>
+                        <div class="multiplier-text" id="multiplier-display">x1</div>
+                    </div>
+                    <button id="pause-btn" class="btn-pause">⏸</button>
+                </div>
+            </div>
+            
+            <div class="controls-hint neon-text" id="controls-hint">
+                TAP or SPACEBAR to FLIP
+            </div>
+        </div>
+
+        <!-- Menu Screens -->
+        <div id="screens">
+            <!-- Start Screen -->
+            <div id="start-screen" class="screen-content neon-box">
+                <h1 class="title neon-text">FLIP 'N' PLUG</h1>
+                <p class="subtitle">Match the USB orientation before it plugs!</p>
+                <button class="btn" id="start-btn">INITIALIZE</button>
+            </div>
+
+            <!-- Game Over Screen -->
+            <div id="game-over-screen" class="screen-content neon-box hidden neon-red">
+                <h1 class="title">SYSTEM FAILURE</h1>
+                <p class="subtitle" style="color: #fff;">WRONG ORIENTATION</p>
+                <p class="text-xl mb-2">FINAL SCORE</p>
+                <p class="text-5xl mb-8 font-bold" id="final-score">0</p>
+                <div class="flex flex-col gap-4 items-center">
+                    <button class="btn w-full" style="border-color: #ff0055; color: #ff0055; box-shadow: 0 0 10px #ff0055;" id="restart-btn">REBOOT SYSTEM</button>
+                    <button class="btn w-full" style="font-size: 1.2rem; padding: 10px 40px;" id="main-menu-btn">MAIN MENU</button>
+                </div>
+            </div>
+
+            <!-- Pause Screen -->
+            <div id="pause-screen" class="screen-content neon-box hidden">
+                <h1 class="title neon-text">SYSTEM PAUSED</h1>
+                <p class="subtitle">STANDBY MODE</p>
+                <button class="btn" id="resume-btn">RESUME</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // DOM Elements
+        const gameContainer = document.getElementById('game-container');
+        const portContainer = document.getElementById('port-container');
+        const targetPort = document.getElementById('target-port');
+        const stickContainer = document.getElementById('stick-container');
+        const scoreDisplay = document.getElementById('score-display');
+        const levelDisplay = document.getElementById('level-display');
+        const multiplierDisplay = document.getElementById('multiplier-display');
+        const screens = document.getElementById('screens');
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const finalScoreDisplay = document.getElementById('final-score');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const mainMenuBtn = document.getElementById('main-menu-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+        const resumeBtn = document.getElementById('resume-btn');
+        const pauseScreen = document.getElementById('pause-screen');
+        const speedLinesContainer = document.getElementById('speed-lines');
+        const particlesContainer = document.getElementById('particles');
+        const flashEffect = document.getElementById('flash');
+        const controlsHint = document.getElementById('controls-hint');
+
+        // Game State
+        let gameState = 'start'; // start, playing, gameover
+        let score = 0;
+        let level = 1;
+        let combo = 0;
+        let multiplier = 1;
+        
+        // Positions and Physics
+        let stickBottom = -200; // Starting position below screen
+        let stickSpeed = 0; // Will be calculated based on level
+        let baseSpeed = 5; // pixels per frame at 60fps
+        const plugTargetY = window.innerHeight * 0.9 - 150; // Roughly where port meets stick
+        
+        // Orientations: 1 for UP, -1 for DOWN
+        let portOrientation = 1; 
+        let stickOrientation = 1;
+        let currentRotation = 0; // Visual rotation degree
+
+        let animationFrameId;
+        let lastTime = 0;
+
+        let audioInit = false;
+        let sfxSynth, sfxPoly;
+
+        function initAudio() {
+            if (audioInit) return;
+            Tone.start();
+            // Monophonic synth for flips and fails
+            sfxSynth = new Tone.Synth({
+                oscillator: { type: 'square' },
+                envelope: { attack: 0.01, decay: 0.1, sustain: 0.1, release: 0.1 }
+            }).toDestination();
+            sfxSynth.volume.value = -10;
+
+            // Polyphonic synth for success chords
+            sfxPoly = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'triangle' },
+                envelope: { attack: 0.01, decay: 0.1, sustain: 0.3, release: 0.5 }
+            }).toDestination();
+            sfxPoly.volume.value = -5;
+
+            audioInit = true;
+        }
+
+        function playSound(type) {
+            if (!audioInit) return;
+            if (type === 'flip') sfxSynth.triggerAttackRelease("C5", "32n");
+            if (type === 'success') sfxPoly.triggerAttackRelease(["C4", "E4", "G4"], "8n");
+            if (type === 'fail') sfxSynth.triggerAttackRelease("C2", "4n");
+        }
+
+        function triggerVibration(pattern) {
+            // Checks if the browser supports haptic feedback
+            if (navigator.vibrate) {
+                navigator.vibrate(pattern);
+            }
+        }
+
+        function togglePause() {
+            if (gameState === 'playing') {
+                gameState = 'paused';
+                cancelAnimationFrame(animationFrameId);
+                screens.classList.remove('hidden');
+                pauseScreen.classList.remove('hidden');
+            } else if (gameState === 'paused') {
+                gameState = 'playing';
+                screens.classList.add('hidden');
+                pauseScreen.classList.add('hidden');
+                // Reset lastTime to prevent huge deltaTime jumping the stick
+                lastTime = performance.now();
+                gameLoop(lastTime);
+            }
+        }
+
+        function createSpeedLines() {
+            speedLinesContainer.innerHTML = '';
+            for (let i = 0; i < 20; i++) {
+                const line = document.createElement('div');
+                line.className = 'line';
+                line.style.left = `${Math.random() * 100}%`;
+                line.style.opacity = Math.random() * 0.5 + 0.1;
+                line.style.animationDuration = `${Math.random() * 1 + 0.5}s`;
+                line.style.animationDelay = `${Math.random() * 2}s`;
+                speedLinesContainer.appendChild(line);
+            }
+        }
+
+        function initGame() {
+            initAudio(); // Initialize audio context on first user interaction
+            score = 0;
+            level = 1;
+            combo = 0;
+            multiplier = 1;
+            updateScoreUI();
+            
+            stickSpeed = baseSpeed;
+            createSpeedLines();
+            
+            screens.classList.add('hidden');
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            pauseScreen.classList.add('hidden');
+            
+            gameState = 'playing';
+            controlsHint.style.opacity = '1';
+            setTimeout(() => { controlsHint.style.opacity = '0'; }, 3000);
+
+            resetRound();
+            
+            lastTime = performance.now();
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            gameLoop(lastTime);
+        }
+
+        function resetRound() {
+            stickBottom = -200;
+            stickContainer.style.bottom = `${stickBottom}px`;
+            
+            // Randomize port orientation
+            portOrientation = Math.random() > 0.5 ? 1 : -1;
+            if (portOrientation === 1) {
+                targetPort.classList.remove('port-down');
+                targetPort.classList.add('port-up');
+            } else {
+                targetPort.classList.remove('port-up');
+                targetPort.classList.add('port-down');
+            }
+
+            // Reset stick orientation visually
+            stickOrientation = 1;
+            currentRotation = 0;
+            stickContainer.style.transform = `rotate(0deg)`;
+            
+            // Increase difficulty slightly every round
+            stickSpeed = baseSpeed + (level * 0.5);
+            
+            // Visual feedback on port change
+            targetPort.style.boxShadow = '0 0 30px #00ffff, inset 0 0 20px #00ffff';
+            setTimeout(() => {
+                targetPort.style.boxShadow = '0 0 10px #00ffff, inset 0 0 10px #00ffff';
+            }, 200);
+        }
+
+        function flipStick() {
+            if (gameState !== 'playing') return;
+            
+            playSound('flip');
+            triggerVibration(20); // Short tick vibration
+
+            stickOrientation *= -1;
+            currentRotation += 180;
+            stickContainer.style.transform = `rotate(${currentRotation}deg)`;
+            
+            // Audio cue alternative (visual)
+            stickContainer.querySelector('.usb-stick').style.borderColor = '#fff';
+            setTimeout(() => {
+                stickContainer.querySelector('.usb-stick').style.borderColor = '#ff00ff';
+            }, 50);
+        }
+
+        function gameLoop(currentTime) {
+            if (gameState !== 'playing') return;
+
+            // Calculate delta time for consistent speed regardless of framerate
+            const deltaTime = currentTime - lastTime;
+            lastTime = currentTime;
+            
+            // Target FPS is roughly 60, so deltaTime ~ 16.6ms
+            // Adjust movement based on actual delta
+            const moveAmount = stickSpeed * (deltaTime / 16.66);
+            
+            stickBottom += moveAmount;
+            stickContainer.style.bottom = `${stickBottom}px`;
+
+            // Check collision / plug point
+            // Port is at top: 10%. 
+            const windowHeight = window.innerHeight;
+            const portBottom = (windowHeight * 0.1) + 50; // top% + height
+            const stickTop = windowHeight - stickBottom - 150; // window height - bottom pos - stick height
+
+            if (stickTop <= portBottom + 20) {
+                checkConnection();
+            } else {
+                animationFrameId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function checkConnection() {
+            // Is it correct?
+            // To plug in correctly, stick and port must match logic.
+            // Visually: If port has plastic on top (portOrientation = 1), 
+            // stick must have holes on top (stickOrientation = 1).
+            if (stickOrientation === portOrientation) {
+                successPlug();
+            } else {
+                failPlug();
+            }
+        }
+
+        function successPlug() {
+            combo++;
+            playSound('success');
+            triggerVibration([30, 50, 30]); // Happy double-tap vibration
+            
+            // Calculate score and multiplier
+            if (combo > 10) multiplier = 4;
+            else if (combo > 5) multiplier = 3;
+            else if (combo > 2) multiplier = 2;
+            else multiplier = 1;
+            
+            const points = 10 * multiplier;
+            score += points;
+            
+            // Level up every 5 successful plugs
+            if (combo % 5 === 0) {
+                level++;
+                levelDisplay.classList.add('text-yellow-300');
+                setTimeout(() => levelDisplay.classList.remove('text-yellow-300'), 500);
+            }
+
+            updateScoreUI();
+            createParticles(true);
+            
+            // Visual success feedback
+            targetPort.style.borderColor = '#00ff00';
+            targetPort.style.boxShadow = '0 0 20px #00ff00, inset 0 0 10px #00ff00';
+            
+            // Pause briefly then reset for next round
+            setTimeout(() => {
+                targetPort.style.borderColor = '#00ffff';
+                targetPort.style.boxShadow = '0 0 10px #00ffff, inset 0 0 10px #00ffff';
+                if (gameState === 'playing') resetRound();
+                lastTime = performance.now(); // reset delta timer
+                if (gameState === 'playing') gameLoop(lastTime);
+            }, 300);
+        }
+
+        function failPlug() {
+            gameState = 'gameover';
+            playSound('fail');
+            triggerVibration(500); // Long heavy fail vibration
+            
+            // Visual Failure
+            targetPort.style.borderColor = '#ff0055';
+            targetPort.style.boxShadow = '0 0 30px #ff0055, inset 0 0 20px #ff0055';
+            
+            stickContainer.querySelector('.usb-stick').style.borderColor = '#ff0055';
+            
+            // Screen flash
+            flashEffect.style.opacity = '1';
+            setTimeout(() => { flashEffect.style.opacity = '0'; }, 100);
+            
+            // Screen shake
+            gameContainer.style.transform = 'translate(10px, 10px)';
+            setTimeout(() => { gameContainer.style.transform = 'translate(-10px, -10px)'; }, 50);
+            setTimeout(() => { gameContainer.style.transform = 'translate(10px, -10px)'; }, 100);
+            setTimeout(() => { gameContainer.style.transform = 'translate(0, 0)'; }, 150);
+
+            createParticles(false);
+
+            setTimeout(() => {
+                showGameOver();
+            }, 500);
+        }
+
+        function updateScoreUI() {
+            scoreDisplay.textContent = score;
+            levelDisplay.textContent = level;
+            
+            if (multiplier > 1) {
+                multiplierDisplay.textContent = `x${multiplier}`;
+                multiplierDisplay.style.opacity = 1;
+                multiplierDisplay.style.transform = 'scale(1.2)';
+                setTimeout(() => { multiplierDisplay.style.transform = 'scale(1)'; }, 200);
+            } else {
+                multiplierDisplay.style.opacity = 0;
+            }
+        }
+
+        function showGameOver() {
+            screens.classList.remove('hidden');
+            gameOverScreen.classList.remove('hidden');
+            finalScoreDisplay.textContent = score;
+        }
+
+        function goToMainMenu() {
+            gameState = 'start';
+            screens.classList.remove('hidden');
+            gameOverScreen.classList.add('hidden');
+            pauseScreen.classList.add('hidden');
+            startScreen.classList.remove('hidden');
+            
+            // Reset background visual elements to default
+            stickBottom = -200;
+            stickContainer.style.bottom = `${stickBottom}px`;
+            targetPort.style.borderColor = '#00ffff';
+            targetPort.style.boxShadow = '0 0 10px #00ffff, inset 0 0 10px #00ffff';
+            stickContainer.querySelector('.usb-stick').style.borderColor = '#ff00ff';
+        }
+
+        function createParticles(isSuccess) {
+            const color = isSuccess ? '#00ff00' : '#ff0055';
+            const rect = targetPort.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.bottom;
+
+            for (let i = 0; i < 20; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.background = color;
+                particle.style.boxShadow = `0 0 5px ${color}`;
+                particle.style.left = `${centerX}px`;
+                particle.style.top = `${centerY}px`;
+                
+                particlesContainer.appendChild(particle);
+
+                // Animate particle
+                const angle = Math.random() * Math.PI * 2;
+                const velocity = Math.random() * 5 + 2;
+                const vx = Math.cos(angle) * velocity;
+                const vy = Math.sin(angle) * velocity;
+                let life = 1;
+
+                function animateParticle() {
+                    if (life <= 0) {
+                        particle.remove();
+                        return;
+                    }
+                    
+                    const currentLeft = parseFloat(particle.style.left);
+                    const currentTop = parseFloat(particle.style.top);
+                    
+                    particle.style.left = `${currentLeft + vx}px`;
+                    particle.style.top = `${currentTop + vy + (1 - life) * 5}px`; // Add slight gravity
+                    particle.style.opacity = life;
+                    
+                    life -= 0.05;
+                    requestAnimationFrame(animateParticle);
+                }
+                
+                requestAnimationFrame(animateParticle);
+            }
+        }
+
+        // Input Listeners
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault(); // Prevent scrolling
+                if (gameState === 'playing') {
+                    flipStick();
+                } else if (gameState === 'start') {
+                    initGame();
+                } else if (gameState === 'gameover') {
+                    // Slight delay to prevent accidental restart on death
+                    setTimeout(() => initGame(), 200); 
+                } else if (gameState === 'paused') {
+                    togglePause(); // Spacebar can also resume
+                }
+            } else if (e.code === 'KeyP' || e.code === 'Escape') {
+                // Pause shortcut
+                if (gameState === 'playing' || gameState === 'paused') {
+                    togglePause();
+                }
+            }
+        });
+
+        // Touch/Click for mobile
+        gameContainer.addEventListener('mousedown', (e) => {
+            // Don't flip if clicking UI buttons (like Pause)
+            if(e.target.closest('button')) return;
+            if (gameState === 'playing') flipStick();
+        });
+
+        gameContainer.addEventListener('touchstart', (e) => {
+            if(e.target.closest('button')) return;
+            if (gameState === 'playing') {
+                e.preventDefault(); // Prevent double firing with mousedown
+                flipStick();
+            }
+        }, { passive: false });
+
+        startBtn.addEventListener('click', initGame);
+        restartBtn.addEventListener('click', initGame);
+        mainMenuBtn.addEventListener('click', goToMainMenu);
+        pauseBtn.addEventListener('click', togglePause);
+        resumeBtn.addEventListener('click', togglePause);
+
+        // Initial setup
+        createSpeedLines();
+
+    </script>
+</body>
+</html>

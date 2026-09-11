@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Wonky Wheels</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+    <!-- Tone.js for Audio System -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    
+    <style>
+        :root {
+            --primary: #FF3366; 
+            --secondary: #00C3FF; 
+            --accent: #FFD500; 
+            --dark: #2B2D42;
+            --light: #F8F9FA;
+            --floor-base: #E2E8F0;
+            --floor-line: #CBD5E1;
+            --shelf-dark: #475569;
+            --shelf-light: #64748B;
+            --scroll-pos: 0px; /* Dynamic CSS variable for scrolling */
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #1a1a2e;
+            background-image: radial-gradient(circle at 50% 50%, #2a2a4a 0%, #1a1a2e 100%);
+            font-family: 'Nunito', sans-serif;
+            overflow: hidden;
+            touch-action: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 450px;
+            height: 100%;
+            max-height: 850px;
+            background-color: var(--floor-base);
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.9), 0 0 0 10px rgba(255,255,255,0.05);
+            
+            /* Enhanced Tiled Floor Pattern */
+            background-image: 
+                linear-gradient(rgba(255,255,255,0.7) 2px, transparent 2px),
+                linear-gradient(90deg, rgba(255,255,255,0.7) 2px, transparent 2px);
+            background-size: 60px 60px;
+            background-position: 0 var(--scroll-pos);
+        }
+
+        /* Inner shadow for depth */
+        #game-container::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.3);
+            pointer-events: none;
+            z-index: 12; /* Above items, below UI */
+        }
+
+        /* Scrolling Shelves */
+        .shelf {
+            position: absolute;
+            top: 0; 
+            bottom: 0; 
+            width: 35px;
+            background-image: 
+                linear-gradient(90deg, rgba(0,0,0,0.5) 0%, transparent 20%, transparent 80%, rgba(0,0,0,0.5) 100%),
+                repeating-linear-gradient(to bottom, 
+                    var(--shelf-light) 0px, var(--shelf-light) 40px, 
+                    var(--shelf-dark) 40px, var(--shelf-dark) 60px,
+                    #94a3b8 60px, #94a3b8 65px /* Shelf lip */
+                );
+            background-size: 100% 65px;
+            background-position: 0 var(--scroll-pos);
+            z-index: 8;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+        }
+
+        #left-shelf { left: 0; border-right: 4px solid #334155; }
+        #right-shelf { right: 0; border-left: 4px solid #334155; }
+
+        #cart {
+            position: absolute;
+            width: 46px;
+            height: 64px;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #e2e8f0;
+            border-radius: 8px 8px 4px 4px;
+            box-shadow: 0 15px 25px rgba(0,0,0,0.5);
+            z-index: 10;
+            border: 3px solid #94a3b8;
+            transition: transform 0.05s ease;
+        }
+
+        /* Cart Basket Area */
+        #cart::before { 
+            content: '';
+            position: absolute;
+            top: 6px; left: 6px; right: 6px; bottom: 12px;
+            background: var(--primary);
+            border-radius: 4px;
+            background-image: 
+                linear-gradient(90deg, rgba(255,255,255,0.3) 2px, transparent 2px),
+                linear-gradient(0deg, rgba(255,255,255,0.3) 2px, transparent 2px);
+            background-size: 6px 6px;
+            border: 2px solid #be123c;
+        }
+
+        /* Cart Handle */
+        #cart::after {
+            content: '';
+            position: absolute;
+            bottom: -12px; left: 5px; right: 5px; height: 8px;
+            background-color: #1e293b;
+            border-radius: 4px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.4);
+        }
+
+        /* Little Wheels */
+        .cart-wheel {
+            position: absolute;
+            width: 8px; height: 12px;
+            background: #111;
+            border-radius: 4px;
+            bottom: 5px;
+        }
+        .wheel-left { left: -6px; }
+        .wheel-right { right: -6px; }
+
+        .obstacle {
+            position: absolute;
+            background-color: #D4A373;
+            border: 4px solid #A9845B;
+            border-radius: 6px;
+            box-sizing: border-box;
+            z-index: 5;
+            box-shadow: 8px 12px 20px rgba(0,0,0,0.4);
+            background-image: linear-gradient(to right, transparent 45%, rgba(0,0,0,0.15) 45%, rgba(0,0,0,0.15) 55%, transparent 55%);
+        }
+        
+        .obstacle::after { 
+            content: '';
+            position: absolute;
+            top: 50%; left: -4px; right: -4px; height: 12px;
+            background-color: rgba(255, 235, 190, 0.85); 
+            transform: translateY(-50%);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+
+        .coin {
+            position: absolute;
+            width: 38px; height: 38px;
+            background: radial-gradient(circle at 30% 30%, #FFF59D, var(--accent), #F57F17);
+            border: 3px solid #F57F17;
+            border-radius: 50%;
+            box-sizing: border-box;
+            z-index: 5;
+            box-shadow: 0 6px 12px rgba(245, 127, 23, 0.5), inset -3px -3px 8px rgba(0,0,0,0.3);
+            animation: spin 1.5s linear infinite, floatCoin 1s ease-in-out infinite alternate;
+        }
+
+        .coin::before {
+            content: '$';
+            position: absolute;
+            top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: #fff;
+            text-shadow: 1px 1px 0 #F57F17, -1px -1px 0 #F57F17;
+            font-family: 'Fredoka One', cursive;
+            font-size: 18px;
+        }
+        
+        @keyframes spin { 100% { transform: rotateY(360deg); } }
+        @keyframes floatCoin { from { margin-top: -3px; } to { margin-top: 3px; } }
+
+        #ui-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            padding: 20px;
+            font-family: 'Fredoka One', cursive;
+            font-size: 22px;
+        }
+        
+        .hud-pill {
+            background: rgba(43, 45, 66, 0.9);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 30px;
+            border: 3px solid rgba(255,255,255,0.3);
+            backdrop-filter: blur(6px);
+            box-shadow: 0 6px 15px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            pointer-events: auto; /* Allow clicking on HUD elements like mute */
+        }
+
+        .hud-icon { color: var(--accent); font-size: 26px; }
+        
+        #audio-toggle {
+            cursor: pointer;
+            padding: 10px 15px;
+            transition: transform 0.1s;
+        }
+        #audio-toggle:active { transform: scale(0.9); }
+
+        #warn-indicator {
+            position: absolute;
+            right: 45px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 50px;
+            color: rgba(255, 51, 102, 0.6); 
+            animation: flashRight 0.5s infinite;
+            font-family: 'Fredoka One', cursive;
+            text-shadow: 0 0 20px var(--primary);
+        }
+        
+        @keyframes flashRight {
+            0% { opacity: 0.2; transform: translateY(-50%) translateX(-15px); }
+            50% { opacity: 1; transform: translateY(-50%) translateX(0); }
+            100% { opacity: 0.2; transform: translateY(-50%) translateX(15px); }
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(15, 23, 42, 0.9);
+            background-image: repeating-linear-gradient(45deg, rgba(0,0,0,0.1) 0, rgba(0,0,0,0.1) 2px, transparent 2px, transparent 8px);
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+            z-index: 30;
+            opacity: 1;
+            transition: opacity 0.4s ease;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .modal-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f0f4f8 100%);
+            border-radius: 30px;
+            padding: 35px 30px;
+            width: 85%;
+            max-width: 350px;
+            text-align: center;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.6), inset 0 5px 0 rgba(255,255,255,0.8);
+            border: 6px solid var(--secondary);
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.7) translateY(20px); opacity: 0; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+
+        .game-title {
+            font-family: 'Fredoka One', cursive;
+            margin: 0 0 20px 0;
+            line-height: 1;
+            transform: rotate(-4deg);
+        }
+
+        .game-title .wonky {
+            font-size: 58px;
+            color: var(--accent);
+            text-shadow: 4px 4px 0 var(--primary), -1px -1px 0 var(--primary), 1px -1px 0 var(--primary), -1px 1px 0 var(--primary), 0 10px 0 #9f1636;
+            display: block;
+            margin-bottom: -8px;
+            animation: bounceTitle 2s infinite alternate ease-in-out;
+        }
+        
+        @keyframes bounceTitle {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.05); }
+        }
+
+        .game-title .wheels {
+            font-size: 42px;
+            color: white;
+            text-shadow: 3px 3px 0 var(--secondary), -1px -1px 0 var(--secondary), 1px -1px 0 var(--secondary), -1px 1px 0 var(--secondary), 0 7px 0 #007799;
+            display: block;
+        }
+
+        .instruction-text {
+            color: var(--dark);
+            font-size: 17px;
+            line-height: 1.5;
+            margin-bottom: 25px;
+            font-weight: 800;
+        }
+
+        .highlight {
+            color: var(--primary);
+            font-weight: 900;
+            font-size: 19px;
+            background: rgba(255, 51, 102, 0.1);
+            padding: 2px 6px;
+            border-radius: 6px;
+        }
+
+        .btn {
+            background: linear-gradient(180deg, #32CD32 0%, #1e7e1e 100%);
+            color: white;
+            font-family: 'Fredoka One', cursive;
+            font-size: 26px;
+            padding: 16px 30px;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            width: 100%;
+            box-shadow: 0 8px 0 #005500, 0 15px 20px rgba(0,0,0,0.4);
+            transition: transform 0.1s, box-shadow 0.1s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .btn:active {
+            transform: translateY(8px);
+            box-shadow: 0 0 0 #005500, 0 5px 10px rgba(0,0,0,0.4);
+        }
+        
+        #restart-btn {
+            background: linear-gradient(180deg, var(--secondary) 0%, #0088cc 100%);
+            box-shadow: 0 8px 0 #005588, 0 15px 20px rgba(0,0,0,0.4);
+        }
+        #restart-btn:active {
+            box-shadow: 0 0 0 #005588, 0 5px 10px rgba(0,0,0,0.4);
+        }
+
+        .game-over-header {
+            font-family: 'Fredoka One', cursive;
+            font-size: 44px;
+            color: var(--primary);
+            margin-top: 0;
+            margin-bottom: 15px;
+            text-shadow: 2px 2px 0px #fff, 4px 4px 0px rgba(0,0,0,0.2);
+        }
+
+        .stats-box {
+            background: rgba(226, 232, 240, 0.8);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 25px;
+            border: 3px dashed #94a3b8;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            font-family: 'Fredoka One', cursive;
+            font-size: 24px;
+            color: var(--dark);
+            margin: 10px 0;
+        }
+        
+        .stat-value { color: var(--secondary); font-size: 28px; }
+        .stat-value.gold { color: #D4AF37; }
+
+        .btn-container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 100%;
+        }
+
+        .btn-secondary {
+            background: linear-gradient(180deg, var(--shelf-light) 0%, var(--shelf-dark) 100%);
+            box-shadow: 0 8px 0 #1e293b, 0 15px 20px rgba(0,0,0,0.4);
+            font-size: 20px;
+            padding: 12px 25px;
+        }
+
+        .btn-secondary:active {
+            box-shadow: 0 0 0 #1e293b, 0 5px 10px rgba(0,0,0,0.4);
+        }
+
+        #left-touch {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 70%;
+            z-index: 15;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .floating-text {
+            position: absolute;
+            font-family: 'Fredoka One', cursive;
+            font-size: 28px;
+            color: #32CD32;
+            text-shadow: 2px 2px 0px white, -2px -2px 0px white, 2px -2px 0px white, -2px 2px 0px white;
+            z-index: 100;
+            pointer-events: none;
+            transition: all 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <!-- Visual Shelves -->
+        <div id="left-shelf" class="shelf"></div>
+        <div id="right-shelf" class="shelf"></div>
+        
+        <!-- Game Entities -->
+        <div id="cart">
+            <div class="cart-wheel wheel-left"></div>
+            <div class="cart-wheel wheel-right"></div>
+        </div>
+        
+        <!-- Controls -->
+        <div id="left-touch"></div>
+
+        <!-- UI HUD Layer -->
+        <div id="ui-layer">
+            <div class="hud">
+                <div style="display:flex; gap:10px;">
+                    <div class="hud-pill" style="min-width: 110px;">
+                        <span>Score:</span>
+                        <span id="score-display">0</span>
+                    </div>
+                    <div id="audio-toggle" class="hud-pill">
+                        <span id="audio-icon">🔊</span>
+                    </div>
+                </div>
+                
+                <div class="hud-pill">
+                    <span class="hud-icon">🪙</span>
+                    <span id="coins-display">0</span>
+                </div>
+            </div>
+            
+            <div id="warn-indicator">➔</div>
+        </div>
+
+        <!-- Start Screen Modal -->
+        <div id="start-screen" class="overlay">
+            <div class="modal-card">
+                <h1 class="game-title">
+                    <span class="wonky">WONKY</span>
+                    <span class="wheels">WHEELS</span>
+                </h1>
+                
+                <div class="instruction-text">
+                    <p>Oh no! Your cart has a busted right wheel.</p>
+                    <p>Hold <span class="highlight">LEFT ARROW</span> or <span class="highlight">TAP & HOLD</span> anywhere to pull left and stay in the aisle.</p>
+                </div>
+                <button id="start-btn" class="btn">PLAY NOW</button>
+            </div>
+        </div>
+
+        <!-- Game Over Screen Modal -->
+        <div id="game-over-screen" class="overlay hidden">
+            <div class="modal-card">
+                <h1 class="game-over-header">CRASH!</h1>
+                
+                <div class="stats-box">
+                    <div class="stat-row">
+                        <span>Score:</span>
+                        <span id="final-score" class="stat-value">0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span>Coins:</span>
+                        <span id="final-coins" class="stat-value gold">0</span>
+                    </div>
+                </div>
+                <div class="btn-container">
+                    <button id="restart-btn" class="btn">PLAY AGAIN</button>
+                    <button id="menu-btn" class="btn btn-secondary">MAIN MENU</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const container = document.getElementById('game-container');
+        const rootStyle = document.documentElement.style;
+        const cart = document.getElementById('cart');
+        const scoreDisplay = document.getElementById('score-display');
+        const coinsDisplay = document.getElementById('coins-display');
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const finalScoreDisplay = document.getElementById('final-score');
+        const finalCoinsDisplay = document.getElementById('final-coins');
+        const leftTouchZone = document.getElementById('left-touch');
+        const audioToggle = document.getElementById('audio-toggle');
+        const audioIcon = document.getElementById('audio-icon');
+
+        // Game State
+        let gameState = 'start'; 
+        let score = 0;
+        let coins = 0;
+        let lastTime = 0;
+        let animationId;
+        
+        // Configuration
+        const cartWidth = 46;
+        const cartHeight = 64;
+        const shelfWidth = 35;
+        let containerWidth = container.clientWidth; 
+        
+        let cartX = (containerWidth / 2) - (cartWidth / 2);
+        
+        // Physics
+        let baseSpeed = 400; 
+        let driftForce = 220; // Pull to right
+        let steerForce = -500; // Corrective pull to left
+        let isSteeringLeft = false;
+        
+        // Entity Arrays
+        let obstacles = [];
+        let collectibleCoins = [];
+        
+        // Timers
+        let obstacleSpawnTimer = 0;
+        let obstacleSpawnInterval = 850; 
+        let coinSpawnTimer = 0;
+        let coinSpawnInterval = 1800; 
+        
+        let bgOffset = 0;
+
+        let audioCtxStarted = false;
+        let isMuted = false;
+        
+        // Synths
+        const coinSynth = new Tone.Synth({
+            oscillator: { type: "sine" },
+            envelope: { attack: 0.01, decay: 0.3, sustain: 0.1, release: 0.5 }
+        }).toDestination();
+        coinSynth.volume.value = -5;
+
+        const crashSynth = new Tone.MembraneSynth({
+            pitchDecay: 0.05,
+            octaves: 4,
+            oscillator: { type: "fmsquare" },
+            envelope: { attack: 0.01, decay: 0.4, sustain: 0.01, release: 1.4 }
+        }).toDestination();
+        crashSynth.volume.value = 0;
+
+        const bgmSynth = new Tone.Synth({
+            oscillator: { type: "triangle" },
+            envelope: { attack: 0.05, decay: 0.2, sustain: 0.2, release: 0.1 }
+        }).toDestination();
+        bgmSynth.volume.value = -12;
+
+        // Background Music Loop
+        const bgmNotes = ["C3", "G3", "A3", "G3"];
+        let bgmStep = 0;
+        const bgmLoop = new Tone.Loop((time) => {
+            if (gameState === 'playing') {
+                bgmSynth.triggerAttackRelease(bgmNotes[bgmStep % bgmNotes.length], "8n", time);
+                bgmStep++;
+            }
+        }, "4n");
+        Tone.Transport.bpm.value = 130;
+
+        function playCoinSound() {
+            if(!isMuted && audioCtxStarted) coinSynth.triggerAttackRelease("E6", "16n");
+        }
+
+        function playCrashSound() {
+            if(!isMuted && audioCtxStarted) crashSynth.triggerAttackRelease("C1", "4n");
+        }
+        
+        // Toggle Mute
+        audioToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            isMuted = !isMuted;
+            Tone.Destination.mute = isMuted;
+            audioIcon.innerText = isMuted ? "🔇" : "🔊";
+        });
+
+        async function initAudio() {
+            if (!audioCtxStarted) {
+                await Tone.start();
+                audioCtxStarted = true;
+            }
+            if (Tone.Transport.state !== "started") {
+                Tone.Transport.start();
+                bgmLoop.start(0);
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') isSteeringLeft = true;
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') isSteeringLeft = false;
+        });
+
+        const startSteering = (e) => {
+            if (gameState === 'playing') {
+                e.preventDefault();
+                isSteeringLeft = true;
+            }
+        };
+        const stopSteering = (e) => {
+            if (gameState === 'playing') {
+                e.preventDefault();
+                isSteeringLeft = false;
+            }
+        };
+
+        leftTouchZone.addEventListener('mousedown', startSteering);
+        leftTouchZone.addEventListener('touchstart', startSteering, {passive: false});
+        window.addEventListener('mouseup', stopSteering);
+        window.addEventListener('touchend', stopSteering);
+        window.addEventListener('touchcancel', stopSteering);
+        
+        function initGame() {
+            initAudio(); // Initialize audio context on user gesture
+            
+            // Reset Values
+            score = 0;
+            coins = 0;
+            containerWidth = container.clientWidth;
+            cartX = (containerWidth / 2) - (cartWidth / 2);
+            isSteeringLeft = false;
+            
+            baseSpeed = 400;
+            driftForce = 220;
+            obstacleSpawnInterval = 850;
+            
+            updateHUD();
+            
+            // Clean DOM
+            obstacles.forEach(obs => obs.element.remove());
+            obstacles = [];
+            collectibleCoins.forEach(coin => coin.element.remove());
+            collectibleCoins = [];
+            
+            cart.style.left = cartX + 'px';
+            cart.style.transform = `translateX(0) rotate(0deg)`;
+            
+            // UI Toggle
+            gameState = 'playing';
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            
+            lastTime = performance.now();
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        function gameOver() {
+            gameState = 'gameover';
+            cancelAnimationFrame(animationId);
+            playCrashSound();
+            if (audioCtxStarted) {
+                Tone.Transport.pause(); // Pause music on game over
+            }
+            
+            finalScoreDisplay.innerText = Math.floor(score);
+            finalCoinsDisplay.innerText = coins;
+            gameOverScreen.classList.remove('hidden');
+            
+            // Screen Shake effect
+            container.style.transform = 'translate(15px, 15px) scale(1.02)';
+            setTimeout(() => container.style.transform = 'translate(-10px, -10px) scale(1.01)', 50);
+            setTimeout(() => container.style.transform = 'translate(10px, -5px) scale(1)', 100);
+            setTimeout(() => container.style.transform = 'translate(0, 0)', 150);
+        }
+
+        function goToMenu() {
+            gameState = 'start';
+            gameOverScreen.classList.add('hidden');
+            startScreen.classList.remove('hidden');
+            
+            // Clean up the level visually
+            obstacles.forEach(obs => obs.element.remove());
+            obstacles = [];
+            collectibleCoins.forEach(coin => coin.element.remove());
+            collectibleCoins = [];
+            
+            cart.style.left = ((container.clientWidth / 2) - (46 / 2)) + 'px';
+            cart.style.transform = `translateX(0) rotate(0deg)`;
+            
+            score = 0;
+            coins = 0;
+            updateHUD();
+        }
+
+        function updateHUD() {
+            scoreDisplay.innerText = Math.floor(score);
+            coinsDisplay.innerText = coins;
+        }
+        
+        function spawnObstacle() {
+            const size = 50 + Math.random() * 30; // 50 to 80px
+            const minX = shelfWidth + 5; 
+            const maxX = containerWidth - shelfWidth - 5 - size;
+            const x = Math.max(minX, Math.min(maxX, minX + Math.random() * (maxX - minX)));
+            
+            const el = document.createElement('div');
+            el.classList.add('obstacle');
+            el.style.width = size + 'px';
+            el.style.height = size + 'px';
+            el.style.left = x + 'px';
+            el.style.top = -size + 'px';
+            
+            container.appendChild(el);
+            obstacles.push({ element: el, x: x, y: -size, width: size, height: size });
+        }
+        
+        function spawnCoin() {
+            const size = 38;
+            const minX = shelfWidth + 10; 
+            const maxX = containerWidth - shelfWidth - 10 - size;
+            const x = Math.max(minX, Math.min(maxX, minX + Math.random() * (maxX - minX)));
+            
+            const el = document.createElement('div');
+            el.classList.add('coin');
+            el.style.left = x + 'px';
+            el.style.top = -size + 'px';
+            
+            container.appendChild(el);
+            collectibleCoins.push({ element: el, x: x, y: -size, width: size, height: size });
+        }
+
+        function gameLoop(currentTime) {
+            if (gameState !== 'playing') return;
+
+            const deltaTime = (currentTime - lastTime) / 1000;
+            lastTime = currentTime;
+
+            // Update Difficulty
+            score += 20 * deltaTime;
+            baseSpeed += 12 * deltaTime; 
+            driftForce += 4 * deltaTime; 
+            obstacleSpawnInterval = Math.max(300, 850 - (score * 1.5)); 
+            
+            updateHUD();
+
+            // Background Scroll via CSS Variable
+            bgOffset += baseSpeed * deltaTime;
+            if (bgOffset > 10000) bgOffset = 0; // Prevent overflow
+            rootStyle.setProperty('--scroll-pos', `${bgOffset}px`);
+
+            // Cart Movement & Rotation
+            let currentVelocityX = driftForce; 
+            
+            if (isSteeringLeft) {
+                currentVelocityX += steerForce; 
+                cart.style.transform = `translateX(0) rotate(-14deg)`;
+            } else {
+                 cart.style.transform = `translateX(0) rotate(10deg)`;
+            }
+            
+            cartX += currentVelocityX * deltaTime;
+
+            // Constraints (keep inside shelves)
+            const leftBound = shelfWidth + 2;
+            const rightBound = containerWidth - shelfWidth - 2 - cartWidth;
+            
+            if (cartX < leftBound) cartX = leftBound;
+            if (cartX > rightBound) cartX = rightBound;
+            
+            cart.style.left = cartX + 'px';
+
+            // Spawning Logic
+            obstacleSpawnTimer += deltaTime * 1000;
+            if (obstacleSpawnTimer >= obstacleSpawnInterval) {
+                spawnObstacle();
+                obstacleSpawnTimer = 0;
+            }
+            
+            coinSpawnTimer += deltaTime * 1000;
+            if (coinSpawnTimer >= coinSpawnInterval) {
+                spawnCoin();
+                coinSpawnTimer = 0;
+            }
+
+            const cartRect = {
+                x: cartX + 6, // Tighter bounding box for fair gameplay
+                y: container.clientHeight - 80 - cartHeight + 6, 
+                w: cartWidth - 12,
+                h: cartHeight - 12
+            };
+
+            // Obstacles Check
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                let obs = obstacles[i];
+                obs.y += baseSpeed * deltaTime;
+                obs.element.style.top = obs.y + 'px';
+                
+                if (cartRect.x < obs.x + obs.width &&
+                    cartRect.x + cartRect.w > obs.x &&
+                    cartRect.y < obs.y + obs.height &&
+                    cartRect.y + cartRect.h > obs.y) {
+                    gameOver();
+                    return; 
+                }
+                
+                if (obs.y > container.clientHeight) {
+                    obs.element.remove();
+                    obstacles.splice(i, 1);
+                }
+            }
+            
+            // Coins Check
+            for (let i = collectibleCoins.length - 1; i >= 0; i--) {
+                let coin = collectibleCoins[i];
+                coin.y += baseSpeed * deltaTime;
+                coin.element.style.top = coin.y + 'px';
+                
+                if (cartRect.x < coin.x + coin.width &&
+                    cartRect.x + cartRect.w > coin.x &&
+                    cartRect.y < coin.y + coin.height &&
+                    cartRect.y + cartRect.h > coin.y) {
+                    
+                    coins++;
+                    score += 50; 
+                    playCoinSound();
+                    createPopText(coin.x, coin.y, "+50");
+                    coin.element.remove();
+                    collectibleCoins.splice(i, 1);
+                    continue;
+                }
+                
+                if (coin.y > container.clientHeight) {
+                    coin.element.remove();
+                    collectibleCoins.splice(i, 1);
+                }
+            }
+
+            animationId = requestAnimationFrame(gameLoop);
+        }
+        
+        function createPopText(x, y, text) {
+            const el = document.createElement('div');
+            el.classList.add('floating-text');
+            el.innerText = text;
+            el.style.left = x + 'px';
+            el.style.top = y + 'px';
+            el.style.opacity = '1';
+            
+            container.appendChild(el);
+            
+            // Force reflow for animation trigger
+            void el.offsetWidth;
+            
+            el.style.top = (y - 50) + 'px';
+            el.style.opacity = '0';
+            el.style.transform = 'scale(1.3)';
+            
+            setTimeout(() => {
+                if (el.parentNode) el.parentNode.removeChild(el);
+            }, 600);
+        }
+
+        // Listeners
+        document.getElementById('start-btn').addEventListener('click', initGame);
+        document.getElementById('restart-btn').addEventListener('click', initGame);
+        document.getElementById('menu-btn').addEventListener('click', goToMenu);
+        
+        window.addEventListener('resize', () => {
+             containerWidth = container.clientWidth;
+             if (gameState === 'playing') {
+                 const rightBound = containerWidth - shelfWidth - 2 - cartWidth;
+                 if (cartX > rightBound) cartX = rightBound;
+             }
+        });
+
+    </script>
+</body>
+</html>

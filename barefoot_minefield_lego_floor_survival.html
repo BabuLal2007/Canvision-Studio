@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barefoot Minefield - Lego Floor Survival</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Outfit', sans-serif;
+            touch-action: none;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { filter: drop-shadow(0 0 15px rgba(245, 158, 11, 0.6)); }
+            50% { filter: drop-shadow(0 0 30px rgba(245, 158, 11, 0.9)); }
+        }
+        .foot-glow {
+            animation: pulseGlow 2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-white h-screen w-screen overflow-hidden flex flex-col select-none">
+
+    <header class="absolute top-2 left-4 right-4 z-30 px-4 py-2 flex justify-between items-center bg-slate-900/90 backdrop-blur-md rounded-2xl border border-amber-500/30 shadow-lg pointer-events-none">
+        <div class="flex items-center space-x-3 pointer-events-auto">
+            <div class="w-9 h-9 bg-gradient-to-tr from-amber-600 to-orange-500 rounded-xl flex items-center justify-center shadow-md border border-amber-400/40 text-lg">
+                🦶
+            </div>
+            <div>
+                <h1 class="text-sm md:text-base font-black text-amber-400 tracking-wider uppercase">Barefoot Minefield</h1>
+                <p class="text-[10px] text-amber-200/70 font-semibold">Struggle #7: Lego Survival</p>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-4 pointer-events-auto">
+            <div class="bg-slate-950/80 border border-slate-700/80 px-3 py-1 rounded-xl text-right">
+                <div class="text-[9px] text-slate-400 uppercase tracking-widest font-extrabold">Score</div>
+                <div id="score-display" class="text-xl md:text-2xl font-black text-amber-400">0</div>
+            </div>
+        </div>
+    </header>
+
+    <div id="game-container" class="relative w-full h-full bg-slate-900 overflow-hidden flex-grow">
+        <canvas id="gameCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+
+        <!-- Start / Game Over Overlay Modal -->
+        <div id="overlay" class="absolute inset-0 bg-slate-950/90 backdrop-blur-xl flex flex-col items-center justify-center p-6 z-40 text-center">
+            <div id="overlay-card" class="max-w-md w-full bg-gradient-to-b from-slate-900 to-slate-950 p-8 md:p-10 rounded-3xl border-2 border-amber-500/40 shadow-2xl shadow-amber-500/10 space-y-6">
+                <div class="w-24 h-24 bg-gradient-to-tr from-amber-500/20 to-orange-500/30 rounded-3xl flex items-center justify-center mx-auto text-5xl border border-amber-500/50 shadow-inner foot-glow">
+                    🧱🦶
+                </div>
+                <div>
+                    <h2 id="overlay-title" class="text-3xl md:text-4xl font-black text-amber-400 mb-2 tracking-wide">BAREFOOT SURVIVAL</h2>
+                    <p id="overlay-desc" class="text-sm md:text-base text-slate-300 font-medium leading-relaxed">
+                        Navigate the dark room barefoot! Dodge colorful Lego bricks raining down from above. Use <span class="text-amber-400 font-bold">Arrow Keys</span>, <span class="text-amber-400 font-bold">A/D</span>, or side buttons.
+                    </p>
+                </div>
+                <div class="flex flex-col space-y-3 w-full">
+                    <button id="start-btn" class="w-full py-5 bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xl rounded-2xl shadow-xl shadow-orange-500/30 transform transition active:scale-95 border-2 border-amber-300 tracking-wider">
+                        STEP ON FLOOR
+                    </button>
+                    <button id="main-menu-btn" class="hidden w-full py-4 bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold text-lg rounded-2xl shadow-lg border-2 border-slate-700 hover:border-amber-500/50 transform transition active:scale-95 tracking-widest uppercase">
+                        Main Menu
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="absolute inset-x-0 bottom-4 px-6 flex justify-between items-center pointer-events-none z-30">
+        <button id="left-btn" class="pointer-events-auto w-12 h-10 bg-slate-900/90 hover:bg-slate-800 border-2 border-amber-500/60 hover:border-amber-400 rounded-xl flex items-center justify-center text-xs font-black active:scale-95 transition shadow-lg text-amber-400 backdrop-blur-md group">
+            <span class="transform group-hover:-translate-x-1 transition">◀</span>
+        </button>
+        <button id="right-btn" class="pointer-events-auto w-12 h-10 bg-slate-900/90 hover:bg-slate-800 border-2 border-amber-500/60 hover:border-amber-400 rounded-xl flex items-center justify-center text-xs font-black active:scale-95 transition shadow-lg text-amber-400 backdrop-blur-md group">
+            <span class="transform group-hover:translate-x-1 transition">▶</span>
+        </button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI Elements
+        const scoreDisplay = document.getElementById('score-display');
+        const overlay = document.getElementById('overlay');
+        const overlayTitle = document.getElementById('overlay-title');
+        const overlayDesc = document.getElementById('overlay-desc');
+        const startBtn = document.getElementById('start-btn');
+        const mainMenuBtn = document.getElementById('main-menu-btn');
+        const leftBtn = document.getElementById('left-btn');
+        const rightBtn = document.getElementById('right-btn');
+
+        // Audio Variables
+        let isAudioInitialized = false;
+        let bgmLoop;
+        let moveSynth, crashSynth, bgmSynth;
+
+        // Game Variables
+        let gameState = 'START';
+        let score = 0;
+        let speed = 0.0035; // Halved starting speed (was 0.007)
+        let spawnTimer = 0;
+        let legos = [];
+        let particles = [];
+        let floorOffset = 0;
+
+        // Player properties (3 lanes: 0 = Left, 1 = Center, 2 = Right)
+        const player = {
+            lane: 1,
+            targetX: 0,
+            x: 0,
+            y: 0,
+            radius: 36
+        };
+
+        // Resize Canvas dynamically
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            updatePlayerPositions();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // 2.5D Perspective Projection Helper (Deep Horizon Angle)
+        function getPerspectiveCoords(laneIndex, progressY) {
+            // progressY ranges from 0 (horizon/top) to 1 (bottom/player)
+            const topY = canvas.height * 0.12; // Higher horizon for deep perspective
+            const bottomY = canvas.height * 0.90; // Player positioned comfortably near the bottom
+            const currentY = topY + (bottomY - topY) * progressY;
+
+            // Pronounced perspective road width: narrow at top, very wide at bottom
+            const topWidth = canvas.width * 0.22;
+            const bottomWidth = canvas.width * 0.92;
+            const currentRoadWidth = topWidth + (bottomWidth - topWidth) * progressY;
+            const centerX = canvas.width / 2;
+            const leftEdge = centerX - currentRoadWidth / 2;
+            const laneWidth = currentRoadWidth / 3;
+
+            const x = leftEdge + laneWidth * laneIndex + laneWidth / 2;
+            return { x, y: currentY, scale: 0.35 + 0.65 * progressY };
+        }
+
+        function updatePlayerPositions() {
+            // Player is fixed near the bottom in perspective space (progressY = 0.90)
+            const coords = getPerspectiveCoords(player.lane, 0.90);
+            player.targetX = coords.x;
+            player.y = coords.y;
+            if (gameState === 'START') {
+                player.x = player.targetX;
+            }
+        }
+
+        async function setupAudio() {
+            if (isAudioInitialized) return;
+            await Tone.start();
+            
+            // Synth for moving left/right
+            moveSynth = new Tone.Synth({
+                oscillator: { type: 'triangle' },
+                envelope: { attack: 0.01, decay: 0.1, sustain: 0, release: 0.1 }
+            }).toDestination();
+            moveSynth.volume.value = -12;
+
+            // Synth for stepping on a Lego (harsh crunch sound)
+            crashSynth = new Tone.FMSynth({
+                harmonicity: 8,
+                modulationIndex: 40,
+                oscillator: { type: 'square' },
+                envelope: { attack: 0.01, decay: 0.4, sustain: 0, release: 0.2 }
+            }).toDestination();
+            crashSynth.volume.value = -8;
+
+            // Synth for Background Music
+            bgmSynth = new Tone.FMSynth({
+                harmonicity: 0.5,
+                modulationIndex: 1.2,
+                oscillator: { type: "triangle" },
+                envelope: { attack: 0.1, decay: 0.2, sustain: 0.3, release: 0.5 }
+            }).toDestination();
+            bgmSynth.volume.value = -25;
+
+            // Suspenseful repeating bassline
+            const notes = ["C2", "G1", "D#2", "G1"];
+            let noteIndex = 0;
+            bgmLoop = new Tone.Loop(time => {
+                bgmSynth.triggerAttackRelease(notes[noteIndex % notes.length], "8n", time);
+                noteIndex++;
+            }, "4n");
+            
+            Tone.Transport.bpm.value = 120;
+            isAudioInitialized = true;
+        }
+
+        function playMoveSound() {
+            if (!isAudioInitialized || gameState !== 'PLAYING') return;
+            // Different pitch based on lane (0 = Left, 1 = Center, 2 = Right)
+            const pitches = ["E4", "G4", "C5"];
+            moveSynth.triggerAttackRelease(pitches[player.lane], "32n");
+        }
+
+        function moveLeft() {
+            if (gameState === 'PLAYING' && player.lane > 0) {
+                player.lane--;
+                playMoveSound();
+            }
+        }
+
+        function moveRight() {
+            if (gameState === 'PLAYING' && player.lane < 2) {
+                player.lane++;
+                playMoveSound();
+            }
+        }
+
+        // Keyboard Event Listeners
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLeft();
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveRight();
+        });
+
+        const leftTapped = (e) => { e.preventDefault(); moveLeft(); };
+        const rightTapped = (e) => { e.preventDefault(); moveRight(); };
+
+        leftBtn.addEventListener('click', moveLeft);
+        rightBtn.addEventListener('click', moveRight);
+        leftBtn.addEventListener('touchstart', leftTapped, { passive: false });
+        rightBtn.addEventListener('touchstart', rightTapped, { passive: false });
+
+        startBtn.addEventListener('click', startGame);
+        mainMenuBtn.addEventListener('click', showMainMenu);
+
+        function showMainMenu() {
+            gameState = 'START';
+            score = 0;
+            scoreDisplay.textContent = '0';
+            legos = [];
+            particles = [];
+            player.lane = 1;
+            updatePlayerPositions();
+            player.x = player.targetX;
+
+            if (isAudioInitialized) {
+                moveSynth.triggerAttackRelease("C4", "16n");
+            }
+            
+            overlayTitle.textContent = "BAREFOOT SURVIVAL";
+            overlayDesc.innerHTML = `Navigate the dark room barefoot! Dodge colorful Lego bricks raining down from above. Use <span class="text-amber-400 font-bold">Arrow Keys</span>, <span class="text-amber-400 font-bold">A/D</span>, or side buttons.`;
+            startBtn.textContent = "STEP ON FLOOR";
+            
+            mainMenuBtn.classList.add('hidden');
+            overlay.classList.remove('hidden');
+        }
+
+        async function startGame() {
+            await setupAudio();
+            
+            // Start audio transport and music
+            Tone.Transport.start();
+            if (bgmLoop.state !== 'started') bgmLoop.start(0);
+
+            gameState = 'PLAYING';
+            score = 0;
+            speed = 0.0035; // Halved starting speed
+            spawnTimer = 0;
+            legos = [];
+            particles = [];
+            player.lane = 1;
+            updatePlayerPositions();
+            player.x = player.targetX;
+            scoreDisplay.textContent = '0';
+            mainMenuBtn.classList.add('hidden');
+            overlay.classList.add('hidden');
+        }
+
+        function gameOver() {
+            gameState = 'GAMEOVER';
+            
+            if (isAudioInitialized) {
+                // Play crash sound and stop BGM
+                crashSynth.triggerAttackRelease("A1", "8n");
+                bgmLoop.stop();
+                Tone.Transport.stop();
+            }
+
+            overlayTitle.textContent = "OUCH! LEGO STEPPED!";
+            overlayDesc.innerHTML = `You stepped right on a painful brick!<br>Final Score: <span class="text-amber-400 font-bold text-xl">${Math.floor(score)}</span>`;
+            startBtn.textContent = "TRY AGAIN BAREFOOT";
+            mainMenuBtn.classList.remove('hidden');
+            overlay.classList.remove('hidden');
+
+            for (let i = 0; i < 50; i++) {
+                particles.push({
+                    x: player.x,
+                    y: player.y,
+                    vx: (Math.random() - 0.5) * 16,
+                    vy: (Math.random() - 0.5) * 16,
+                    color: Math.random() > 0.5 ? '#ef4444' : '#f59e0b',
+                    size: Math.random() * 14 + 4,
+                    life: 60
+                });
+            }
+        }
+
+        function spawnLego() {
+            const lane = Math.floor(Math.random() * 3);
+            const legoColors = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
+            const color = legoColors[Math.floor(Math.random() * legoColors.length)];
+            
+            legos.push({
+                lane: lane,
+                progress: 0.0, // starts at horizon (top)
+                color: color
+            });
+        }
+
+        function update() {
+            if (gameState !== 'PLAYING') return;
+
+            const targetCoords = getPerspectiveCoords(player.lane, 0.90);
+            player.targetX = targetCoords.x;
+            player.x += (player.targetX - player.x) * 0.35;
+
+            floorOffset += speed * 30;
+            if (floorOffset >= 1) floorOffset = 0;
+
+            score += 0.2;
+            scoreDisplay.textContent = Math.floor(score);
+            // Reduced max speed and slower progression
+            speed = 0.0035 + Math.min(0.006, Math.floor(score / 25) * 0.00075); 
+
+            spawnTimer++;
+            // Increased spawn intervals since speed is slower, so the screen doesn't fill up instantly
+            let spawnInterval = Math.max(90, 180 - Math.floor(score / 12));
+            if (spawnTimer >= spawnInterval) {
+                spawnLego();
+                spawnTimer = 0;
+                
+                if (score > 30 && Math.random() > 0.45) {
+                    let secondLane;
+                    // FIX: Ensure legos array is not empty before checking the last element's lane
+                    const lastLegoLane = legos.length > 0 ? legos[legos.length - 1].lane : -1;
+                    
+                    do {
+                        secondLane = Math.floor(Math.random() * 3);
+                    } while (secondLane === lastLegoLane); // Safely compare against last lane
+                    
+                    legos.push({
+                        lane: secondLane,
+                        progress: 0.0,
+                        color: '#ef4444'
+                    });
+                }
+            }
+
+            // Update Legos in perspective space
+            for (let i = 0; i < legos.length; i++) {
+                legos[i].progress += speed;
+
+                // Check collision when lego reaches player position (progress ~0.90)
+                if (legos[i].progress >= 0.87 && legos[i].progress <= 0.93) {
+                    if (legos[i].lane === player.lane) {
+                        gameOver();
+                    }
+                }
+            }
+
+            // FIX: Use filter instead of splice in a loop to safely remove elements that are past the screen
+            legos = legos.filter(lego => lego.progress <= 1.05);
+
+            // Update particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].x += particles[i].vx;
+                particles[i].y += particles[i].vy;
+                particles[i].life--;
+                if (particles[i].life <= 0) particles.splice(i, 1);
+            }
+        }
+
+        function drawLegoBrick(x, y, scale, color) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+
+            ctx.fillStyle = color;
+            ctx.strokeStyle = '#000000aa';
+            ctx.lineWidth = 4;
+            
+            roundRect(ctx, -42, -30, 84, 60, 12, true, true);
+
+            ctx.fillStyle = adjustColorBrightness(color, 35);
+            ctx.beginPath();
+            ctx.arc(-21, -6, 13, 0, Math.PI * 2);
+            ctx.arc(21, -6, 13, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function roundRect(ctx, x, y, width, height, radius, fill, stroke) {
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + width - radius, y);
+            ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+            ctx.lineTo(x + width, y + height - radius);
+            ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            ctx.lineTo(x + radius, y + height);
+            ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+            if (fill) ctx.fill();
+            if (stroke) ctx.stroke();
+        }
+
+        function adjustColorBrightness(hex, percent) {
+            let num = parseInt(hex.replace("#",""), 16);
+            let amt = Math.round(2.55 * percent);
+            let R = (num >> 16) + amt;
+            let G = (num >> 8 & 0x00FF) + amt;
+            let B = (num & 0x0000FF) + amt;
+            return "#" + (0x1000000 + (R<255?R<0?0:R:255)*0x10000 + (G<255?G<0?0:G:255)*0x100 + (B<255?B<0?0:B:255)).toString(16).slice(1);
+        }
+
+        function drawFootprint(x, y, scale) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+
+            let gradient = ctx.createRadialGradient(0, 0, 10, 0, 0, 75);
+            gradient.addColorStop(0, 'rgba(245, 158, 11, 0.7)');
+            gradient.addColorStop(1, 'rgba(245, 158, 11, 0)');
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(0, 0, 80, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fcd34d';
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 4;
+
+            ctx.beginPath();
+            ctx.ellipse(0, 6, 35, 52, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            for (let i = 0; i < 5; i++) {
+                let tx = -21 + i * 10.5;
+                let ty = -44 - (i === 0 ? 8 : i === 4 ? 5 : 10);
+                let tradius = i === 0 ? 8 : i === 4 ? 6 : 7;
+                ctx.beginPath();
+                ctx.arc(tx, ty, tradius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            ctx.beginPath();
+            ctx.ellipse(0, 42, 24, 16, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function render() {
+            ctx.fillStyle = '#0f0e0d';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Deep Perspective Road (Trapezoid)
+            const topY = canvas.height * 0.12;
+            const bottomY = canvas.height * 0.90;
+            const topWidth = canvas.width * 0.22;
+            const bottomWidth = canvas.width * 0.92;
+            const centerX = canvas.width / 2;
+
+            ctx.fillStyle = '#181512';
+            ctx.beginPath();
+            ctx.moveTo(centerX - topWidth / 2, topY);
+            ctx.lineTo(centerX + topWidth / 2, topY);
+            ctx.lineTo(centerX + bottomWidth / 2, bottomY);
+            ctx.lineTo(centerX - bottomWidth / 2, bottomY);
+            ctx.closePath();
+            ctx.fill();
+
+            // Draw 3 lanes with perspective dividing lines
+            for (let i = 1; i < 3; i++) {
+                ctx.strokeStyle = '#2d2620';
+                ctx.lineWidth = 4;
+                ctx.setLineDash([20, 20]);
+                ctx.lineDashOffset = -floorOffset * 80;
+                
+                let topCoord = getPerspectiveCoords(i, 0);
+                let bottomCoord = getPerspectiveCoords(i, 1);
+
+                ctx.beginPath();
+                ctx.moveTo(topCoord.x, topCoord.y);
+                ctx.lineTo(bottomCoord.x, bottomCoord.y);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // Sort legos by progress so distant ones render behind closer ones
+            let sortedLegos = [...legos].sort((a, b) => a.progress - b.progress);
+
+            for (let lego of sortedLegos) {
+                let coords = getPerspectiveCoords(lego.lane, lego.progress);
+                drawLegoBrick(coords.x, coords.y, coords.scale, lego.color);
+            }
+
+            if (gameState === 'PLAYING' || gameState === 'GAMEOVER') {
+                let playerCoords = getPerspectiveCoords(player.lane, 0.90);
+                drawFootprint(player.x, player.y, playerCoords.scale);
+            }
+
+            for (let p of particles) {
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function gameLoop() {
+            update();
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>

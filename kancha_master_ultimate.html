@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kancha Master - Canvision Studio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700;900&family=Caveat:wght@700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --wood-dark: #2d1610; --wood-base: #5c3a21; --wood-light: #8b5a33;
+            --gold: #f59e0b; --chalk-white: #f8f9fa;
+            --dirt-dark: #3e2723; --dirt-light: #5d4037;
+        }
+        body { font-family: 'Nunito', sans-serif; background-color: #000; margin: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+        .brand-font { font-family: 'Fredoka One', cursive; }
+        .chalk-font { font-family: 'Caveat', cursive; }
+
+        .bg-village { background: radial-gradient(circle at 50% 30%, var(--dirt-light) 0%, var(--dirt-dark) 80%, #1a0f0a 100%); position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: -3; }
+        .bg-dirt-texture { background-image: radial-gradient(rgba(0,0,0,0.1) 2px, transparent 2px), radial-gradient(rgba(0,0,0,0.1) 1px, transparent 1px); background-size: 30px 30px, 15px 15px; background-position: 0 0, 7.5px 7.5px; position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: -2; opacity: 0.6; }
+        
+        .sky-gradient { background: linear-gradient(to bottom, #ff9a9e 0%, #fecfef 50%, transparent 100%); position: absolute; top: 0; left: 0; right: 0; height: 30%; z-index: -4; display: none; opacity: 0.8;}
+        .khadda-mode-active .sky-gradient { display: block; }
+
+        .dust-particles { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; background-image: radial-gradient(circle, rgba(255,255,255,0.15) 1px, transparent 1px), radial-gradient(circle, rgba(255,255,255,0.1) 2px, transparent 2px); background-size: 100px 100px, 200px 200px; animation: drift 60s linear infinite; }
+        @keyframes drift { 0% { background-position: 0px 0px, 0px 0px; } 100% { background-position: 500px -500px, -200px 300px; } }
+
+        .wood-texture { background-color: var(--wood-base); background-image: url("data:image/svg+xml,%3Csvg width='120' height='120' viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23000' fill-opacity='0.05' fill-rule='evenodd'%3E%3Ccircle cx='60' cy='60' r='50' fill='none' stroke='%23000' stroke-width='2'/%3E%3Cpath d='M60 10 Q75 60 60 110 Q45 60 60 10' fill='none' stroke='%23000' stroke-width='1'/%3E%3Cpath d='M10 60 Q60 75 110 60 Q60 45 10 60' fill='none' stroke='%23000' stroke-width='1'/%3E%3C/g%3E%3C/svg%3E"), repeating-linear-gradient(90deg, transparent, transparent 10px, rgba(0,0,0,0.05) 10px, rgba(0,0,0,0.05) 20px), linear-gradient(180deg, var(--wood-light) 0%, var(--wood-base) 20%, var(--wood-dark) 100%); border: 4px solid var(--wood-dark); border-radius: 12px; box-shadow: inset 0 0 20px rgba(0,0,0,0.8), inset 0 4px 5px rgba(255,255,255,0.2), 0 15px 25px rgba(0,0,0,0.6); position: relative; }
+        .wood-texture::before, .wood-texture::after, .wood-rivets-bottom::before, .wood-rivets-bottom::after { content: ''; position: absolute; width: 16px; height: 16px; background: radial-gradient(circle at 30% 30%, #7f8c8d, #2c3e50); border-radius: 50%; box-shadow: inset -2px -2px 4px rgba(0,0,0,0.8), 2px 2px 3px rgba(0,0,0,0.5); pointer-events: none; }
+        .wood-texture::before { top: 10px; left: 10px; } .wood-texture::after { top: 10px; right: 10px; }
+        .wood-rivets-bottom::before { bottom: 10px; left: 10px; } .wood-rivets-bottom::after { bottom: 10px; right: 10px; }
+        .slate-board { background-color: #2c3e50; background-image: radial-gradient(#1a252f 1px, transparent 1px); background-size: 4px 4px; border: 6px solid var(--wood-base); border-radius: 8px; box-shadow: inset 0 0 15px rgba(0,0,0,0.8), 0 5px 10px rgba(0,0,0,0.4); position: relative; }
+        .btn-wood { background: linear-gradient(180deg, #e65100 0%, #bf360c 100%); border: 2px solid #3e2723; border-bottom-width: 6px; border-radius: 12px; color: white; text-shadow: 2px 2px 0px rgba(0,0,0,0.5); box-shadow: inset 0 2px 2px rgba(255,255,255,0.3), 0 5px 10px rgba(0,0,0,0.4); transition: transform 0.1s, border-bottom-width 0.1s, box-shadow 0.1s; cursor: pointer; }
+        .btn-wood:active { transform: translateY(4px); border-bottom-width: 2px; box-shadow: inset 0 1px 1px rgba(255,255,255,0.3), 0 2px 5px rgba(0,0,0,0.4); }
+        .btn-wood-secondary { background: linear-gradient(180deg, #8d6e63 0%, #5d4037 100%); } .btn-wood-success { background: linear-gradient(180deg, #4caf50 0%, #2e7d32 100%); }
+        .marble-display-pedestal { background: radial-gradient(ellipse at center, rgba(255,255,255,0.2) 0%, transparent 70%); width: 100px; height: 30px; border-radius: 50%; margin: -20px auto 10px auto; }
+        .marble-css { border-radius: 50%; display: inline-block; position: relative; overflow: hidden; box-shadow: inset -10px -10px 20px rgba(0,0,0,0.7), inset 5px 5px 15px rgba(255,255,255,0.5), 3px 10px 15px rgba(0,0,0,0.6); }
+        .marble-css::before { content: ''; position: absolute; top: 8%; left: 15%; width: 35%; height: 25%; background: radial-gradient(ellipse at center, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0) 70%); border-radius: 50%; transform: rotate(-30deg); }
+        
+        .screen { display: none; width: 100vw; height: 100vh; flex-direction: column; align-items: center; justify-content: center; }
+        .screen.active { display: flex; animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        
+        #gameCanvas { display: block; width: 100%; height: 100%; }
+        .modal-overlay { position: absolute; top:0; left:0; width:100vw; height:100vh; background: rgba(0,0,0,0.8); backdrop-filter: blur(4px); display: none; justify-content: center; align-items: center; z-index: 50; }
+        .currency-badge { background: linear-gradient(180deg, #37474f, #263238); border: 2px solid #546e7a; border-radius: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.5); }
+        .text-glow { text-shadow: 0 0 10px rgba(255, 193, 7, 0.6); } .chalk-text { color: var(--chalk-white); text-shadow: 1px 1px 2px #000; }
+        
+        #aim-finger { display: none; position: absolute; font-size: 3rem; transform-origin: top left; pointer-events: none; z-index: 20; filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.5)); transition: transform 0.1s; }
+        
+        @keyframes fistShake { 0% { transform: rotate(0deg) scale(1.1); } 25% { transform: rotate(-15deg) scale(1.1); } 50% { transform: rotate(0deg) scale(1.1); } 75% { transform: rotate(15deg) scale(1.1); } 100% { transform: rotate(0deg) scale(1.1); } }
+        .shake-animation { animation: fistShake 0.4s infinite; }
+    </style>
+</head>
+<body>
+    <div id="main-bg-container">
+        <div class="sky-gradient"></div>
+        <div class="bg-village"></div>
+        <div class="bg-dirt-texture"></div>
+        <div class="dust-particles"></div>
+    </div>
+
+    <!-- Screen: Main Menu -->
+    <div id="screen-menu" class="screen active relative">
+        <button onclick="toggleAudio()" id="btn-audio" class="absolute top-4 left-4 btn-wood btn-wood-secondary px-4 py-2 text-lg brand-font z-20">🔊 AUDIO: ON</button>
+        <div class="absolute top-4 right-4 flex items-center currency-badge px-4 py-2">
+            <span class="text-2xl mr-2 drop-shadow-md">🪙</span><span id="menu-coins" class="text-white brand-font text-xl">500</span>
+        </div>
+        <div class="wood-texture wood-rivets-bottom p-8 w-11/12 max-w-sm text-center transform hover:scale-[1.02] transition-transform">
+            <div class="mb-6 relative">
+                <div class="absolute -top-12 left-1/2 transform -translate-x-1/2 w-24 h-12 bg-[var(--wood-dark)] rounded-t-full border-4 border-b-0 border-[var(--wood-base)] flex justify-center pt-2"><span class="text-yellow-500 text-xl">❋</span></div>
+                <h1 class="text-[3.5rem] text-yellow-400 brand-font leading-none text-glow tracking-wide" style="-webkit-text-stroke: 2px #3e2723;">KANCHA</h1>
+                <h2 class="text-4xl text-white brand-font tracking-widest mt-[-10px] mb-2" style="-webkit-text-stroke: 1px #000;">MASTER</h2>
+                <div class="h-1 w-3/4 bg-yellow-600 mx-auto rounded-full opacity-50"></div>
+                <p class="text-gray-300 text-sm mt-3 font-bold uppercase tracking-widest">Canvision Studio</p>
+            </div>
+            <div class="flex flex-col gap-4 mt-8">
+                <button onclick="switchScreen('screen-level')" class="btn-wood py-4 px-8 text-2xl brand-font flex justify-center items-center gap-2"><span>🎯</span> PLAY GAME</button>
+                <button onclick="switchScreen('screen-shop'); renderShop();" class="btn-wood btn-wood-secondary py-3 px-8 text-xl brand-font flex justify-center items-center gap-2"><span>🛒</span> SHOP & UPGRADES</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Screen: Level Selection -->
+    <div id="screen-level" class="screen relative">
+        <button onclick="switchScreen('screen-menu')" class="absolute top-4 left-4 btn-wood btn-wood-secondary px-4 py-2 text-lg brand-font">◀ BACK</button>
+        <div class="absolute top-4 right-4 flex items-center currency-badge px-4 py-2"><span class="text-2xl mr-2 drop-shadow-md">🪙</span><span id="level-coins" class="text-white brand-font text-xl">500</span></div>
+        <div class="bg-[var(--wood-dark)] px-8 py-2 rounded-lg border-2 border-[var(--wood-light)] shadow-lg mb-8 mt-12"><h2 class="text-3xl text-yellow-400 brand-font text-glow">STREET CHALLENGES</h2></div>
+        
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 w-11/12 max-w-4xl">
+            <!-- Mode 1: Gola Bhed -->
+            <div onclick="openSetup('gola')" class="slate-board p-4 flex flex-col items-center justify-center cursor-pointer hover:scale-105 transition-transform group">
+                <div class="w-20 h-20 border-4 border-dashed border-white/70 rounded-full flex items-center justify-center mb-3 relative group-hover:border-yellow-400 transition-colors"><div class="w-5 h-5 bg-yellow-400 rounded-full shadow-lg absolute border-2 border-white"></div></div>
+                <h3 class="chalk-text chalk-font text-3xl text-center">Gola Bhed<br><span class="text-lg text-yellow-300 font-sans font-bold">(Target Push)</span></h3>
+            </div>
+            
+            <!-- Mode 2: Khadda (Wide Angle) -->
+            <div onclick="openSetup('khadda')" class="slate-board p-4 flex flex-col items-center justify-center cursor-pointer hover:scale-105 transition-transform group border-yellow-500">
+                <div class="w-20 h-20 border-b-8 border-white/70 flex flex-col items-center justify-end mb-3 relative">
+                    <div class="w-10 h-4 bg-black rounded-[50%] mb-1 shadow-inner"></div>
+                    <div class="w-4 h-4 bg-green-400 rounded-full shadow-lg absolute top-4 group-hover:scale-125 transition-transform"></div>
+                </div>
+                <h3 class="chalk-text chalk-font text-3xl text-center">Khadda<br><span class="text-lg text-yellow-300 font-sans font-bold">(Wide Angle Pot)</span></h3>
+            </div>
+            
+            <!-- Mode 3: Kali Jota -->
+            <div onclick="startKaliJota()" class="slate-board p-4 flex flex-col items-center justify-center cursor-pointer hover:scale-105 transition-transform group border-green-500">
+                <div class="text-6xl mb-3 drop-shadow-lg group-hover:scale-110 transition-transform" style="filter: drop-shadow(0 0 10px rgba(255,255,255,0.3));">✊</div>
+                <h3 class="chalk-text chalk-font text-3xl text-center">Kali Jota<br><span class="text-lg text-green-300 font-sans font-bold">(Bet & Guess)</span></h3>
+            </div>
+        </div>
+    </div>
+
+    <!-- Screen: Shop & Upgrades -->
+    <div id="screen-shop" class="screen relative">
+        <button onclick="switchScreen('screen-menu')" class="absolute top-4 left-4 btn-wood btn-wood-secondary px-4 py-2 text-lg brand-font z-10">◀ BACK</button>
+        <div class="absolute top-4 right-4 flex items-center currency-badge px-4 py-2 z-10"><span class="text-2xl mr-2">🪙</span><span id="shop-coins" class="text-white brand-font text-xl">500</span></div>
+        <div class="wood-texture wood-rivets-bottom w-11/12 max-w-4xl h-[80vh] mt-16 flex flex-col md:flex-row overflow-hidden shadow-2xl relative">
+            <div class="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-red-700 border-2 border-yellow-500 px-6 py-1 rounded shadow-lg z-20"><h2 class="text-xl text-yellow-400 brand-font tracking-wide">STRIKER SHOP & UPGRADES</h2></div>
+            
+            <!-- Left: Grid of Marbles -->
+            <div class="w-full md:w-3/5 h-1/2 md:h-full border-b-4 md:border-b-0 md:border-r-4 border-[var(--wood-dark)] overflow-y-auto p-4 pt-8 bg-black/20 grid grid-cols-2 sm:grid-cols-3 gap-4 custom-scrollbar" id="shop-grid"></div>
+            
+            <!-- Right: Inspector & Upgrade Panel -->
+            <div class="w-full md:w-2/5 p-6 flex flex-col items-center bg-[var(--wood-base)] bg-opacity-50 justify-between" id="shop-details">
+                <div class="w-full flex flex-col items-center">
+                    <div class="mt-2 mb-6 relative w-full flex flex-col items-center">
+                        <div id="detail-visual" class="marble-css w-20 h-20 z-10" style="background: radial-gradient(circle at center, #ff9800, #e65100)"></div>
+                        <div class="marble-display-pedestal"></div>
+                    </div>
+                    <h3 id="detail-name" class="text-white text-2xl brand-font mb-2 text-glow text-center">Tiger Swirl</h3>
+                    
+                    <!-- Stats Bars -->
+                    <div class="w-full bg-black/40 p-4 rounded-xl border border-gray-600 mb-4 flex flex-col gap-3">
+                        <div>
+                            <div class="flex justify-between text-xs font-bold text-yellow-400 mb-1"><span>🚀 STRIKER POWER</span><span id="stat-power-val">18</span></div>
+                            <div class="w-full bg-gray-700 h-3 rounded-full overflow-hidden border border-gray-500"><div id="bar-power" class="bg-gradient-to-r from-orange-500 to-yellow-400 h-full w-1/2 transition-all"></div></div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs font-bold text-green-400 mb-1"><span>🟢 STRIKER SIZE</span><span id="stat-size-val">13</span></div>
+                            <div class="w-full bg-gray-700 h-3 rounded-full overflow-hidden border border-gray-500"><div id="bar-size" class="bg-gradient-to-r from-green-600 to-emerald-400 h-full w-1/2 transition-all"></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="w-full flex flex-col gap-2">
+                    <button id="btn-upgrade-power" onclick="upgradeStrikerStat('power')" class="btn-wood btn-wood-secondary w-full py-2 text-md brand-font flex justify-between px-4 items-center"><span>⬆️ UPGRADE POWER</span><span id="cost-power">🪙 100</span></button>
+                    <button id="btn-equip" onclick="equipSelectedMarble()" class="btn-wood w-full py-3 text-xl brand-font hidden">EQUIP</button>
+                    <button id="btn-buy" onclick="buyMarble()" class="btn-wood btn-wood-success w-full py-3 text-xl brand-font">BUY - 🪙 <span id="btn-price">100</span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Screen: Kali Jota (Mode 3) -->
+    <div id="screen-kalijota" class="screen relative">
+        <button onclick="switchScreen('screen-level')" class="absolute top-4 left-4 btn-wood btn-wood-secondary px-4 py-2 text-lg brand-font z-10">◀ BACK</button>
+        <div class="absolute top-4 right-4 flex items-center currency-badge px-4 py-2 z-10"><span class="text-2xl mr-2">🪙</span><span id="kj-coins-hud" class="text-white brand-font text-xl">500</span></div>
+        
+        <div class="wood-texture wood-rivets-bottom p-8 w-11/12 max-w-lg text-center flex flex-col items-center shadow-2xl">
+            <h2 class="text-4xl text-yellow-400 brand-font text-glow mb-2">KALI JOTA</h2>
+            <p class="text-white mb-6 font-bold tracking-widest text-sm opacity-80">BEAT THE MASTER</p>
+            
+            <div class="bg-black/40 w-full rounded-xl p-6 mb-6 border-2 border-dashed border-gray-600 flex flex-col items-center justify-center min-h-[150px]">
+                <div id="kj-hand" class="text-7xl drop-shadow-2xl transition-all duration-300">✊</div>
+                <div id="kj-marbles-reveal" class="hidden flex gap-2 mt-4"></div>
+            </div>
+            
+            <h3 id="kj-result-msg" class="text-2xl text-white brand-font h-8 mb-4">PLACE YOUR BET</h3>
+            
+            <div class="flex items-center gap-4 mb-6 bg-black/60 p-3 rounded-full border border-gray-700">
+                <button onclick="modifyKJBet(-10)" class="w-10 h-10 rounded-full bg-red-600 text-white font-bold text-xl flex items-center justify-center hover:bg-red-500 shadow-inner">-</button>
+                <div class="text-3xl text-yellow-400 brand-font w-24 text-center">🪙 <span id="kj-current-bet">10</span></div>
+                <button onclick="modifyKJBet(10)" class="w-10 h-10 rounded-full bg-green-600 text-white font-bold text-xl flex items-center justify-center hover:bg-green-500 shadow-inner">+</button>
+            </div>
+            
+            <div class="flex gap-4 w-full mt-2">
+                <button id="btn-kali" onclick="playKaliJota('kali')" class="btn-wood flex-1 py-4 text-3xl brand-font !bg-gradient-to-b !from-purple-500 !to-purple-900 border-purple-950">KALI <span class="block text-sm mt-1 opacity-80 text-white shadow-none">(ODD: 1,3,5)</span></button>
+                <button id="btn-jota" onclick="playKaliJota('jota')" class="btn-wood btn-wood-success flex-1 py-4 text-3xl brand-font border-green-950">JOTA <span class="block text-sm mt-1 opacity-80 text-white shadow-none">(EVEN: 2,4)</span></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Screen: Game Canvas (Mode 1 & 2) -->
+    <div id="screen-game" class="screen relative bg-transparent">
+        <div class="absolute top-0 w-full p-4 flex justify-between items-start z-10 pointer-events-none">
+            <button onclick="pauseGame()" class="btn-wood btn-wood-secondary px-5 py-2 pointer-events-auto brand-font shadow-lg">PAUSE / QUIT</button>
+            <div class="flex flex-col items-center gap-2">
+                <div class="wood-texture px-6 py-2 text-center shadow-lg min-w-[200px] border-2 border-yellow-500">
+                    <p class="text-yellow-400 text-xs font-bold tracking-widest m-0 opacity-80" id="game-mode-title">GOLA BHED</p>
+                    <p class="text-white brand-font text-2xl m-0 drop-shadow-md" id="turn-indicator">PLAYER 1 TURN</p>
+                    <p class="text-green-400 text-xs font-bold tracking-widest m-0 mt-1" id="game-objective-text">FIRST TO 3 WINS</p>
+                </div>
+                <div id="player-score-list" class="flex gap-2"></div>
+            </div>
+            <div class="currency-badge px-4 py-2 text-center pointer-events-auto shadow-lg"><p class="text-white brand-font text-xl m-0">🪙 <span id="game-coins" class="text-yellow-400">0</span></p></div>
+        </div>
+        
+        <canvas id="gameCanvas"></canvas>
+        <div id="aim-finger">👆</div>
+        
+        <div id="game-hint" class="absolute bottom-32 w-full text-center text-white/90 text-xl brand-font tracking-widest pointer-events-none animate-pulse text-glow drop-shadow-lg">
+            DRAG DOWN & RELEASE TO SHOOT
+        </div>
+
+        <div id="game-toast" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-black/95 border-4 border-yellow-500 text-white brand-font text-4xl px-10 py-5 rounded-xl shadow-2xl z-20 transition-all duration-300 opacity-0 scale-50 pointer-events-none text-glow text-center uppercase tracking-widest">
+            MESSAGE
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div id="setup-modal" class="modal-overlay">
+        <div class="wood-texture wood-rivets-bottom p-8 text-center max-w-sm w-11/12">
+            <h2 class="text-3xl text-yellow-400 brand-font mb-6 text-glow">MATCH SETUP</h2>
+            <div class="flex bg-black/50 rounded-lg p-1 mb-6 border border-gray-600"><button class="flex-1 py-2 bg-yellow-600 text-white rounded brand-font shadow-inner">LOCAL PASS & PLAY</button></div>
+            <p class="text-white brand-font mb-2">SELECT PLAYERS:</p>
+            <div class="flex justify-center gap-4 mb-8">
+                <button onclick="startMatch(2)" class="btn-wood w-16 h-16 text-2xl brand-font">2</button>
+                <button onclick="startMatch(3)" class="btn-wood w-16 h-16 text-2xl brand-font">3</button>
+                <button onclick="startMatch(4)" class="btn-wood w-16 h-16 text-2xl brand-font">4</button>
+            </div>
+            <button onclick="document.getElementById('setup-modal').style.display='none'" class="text-gray-400 font-bold underline">Cancel</button>
+        </div>
+    </div>
+    
+    <!-- Pause Modal with Confirm Actions -->
+    <div id="pause-modal" class="modal-overlay" style="z-index: 100;">
+        <div class="wood-texture wood-rivets-bottom p-8 text-center max-w-sm w-11/12 border-4 border-yellow-500">
+            <h2 class="text-4xl text-yellow-400 brand-font mb-8 text-glow">MATCH PAUSED</h2>
+            <button onclick="resumeGame()" class="btn-wood btn-wood-success w-full py-4 text-2xl brand-font mb-4">▶ RESUME</button>
+            <button onclick="restartGame()" class="btn-wood w-full py-4 text-2xl brand-font mb-4">🔄 RESTART MATCH</button>
+            <button onclick="confirmQuitPrompt()" class="btn-wood btn-wood-secondary w-full py-4 text-2xl brand-font">🏠 QUIT TO MENU</button>
+        </div>
+    </div>
+
+    <div id="result-modal" class="modal-overlay">
+        <div class="wood-texture p-8 text-center max-w-md w-11/12 border-4 border-yellow-500">
+            <h2 id="result-title" class="text-4xl text-yellow-400 brand-font mb-2 text-glow">MATCH OVER!</h2>
+            <div class="bg-black/60 rounded-lg w-full p-4 mb-4" id="leaderboard-list"></div>
+            <div class="bg-yellow-900/40 rounded-lg w-full p-3 mb-6"><span class="text-white brand-font">Earnings: </span><span id="result-coins" class="text-yellow-400 font-bold text-3xl">+0 🪙</span></div>
+            <button onclick="returnToMenu()" class="btn-wood btn-wood-success px-8 py-4 text-2xl brand-font w-full">CONTINUE</button>
+        </div>
+    </div>
+
+    <script>
+        let audioCtx = null; let audioEnabled = true; let bgmInterval = null;
+        function initAudio() {
+            if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            if(audioEnabled && !bgmInterval) startSitarDrone();
+        }
+
+        // Traditional Sitar and Tanpura Drone Loop using Web Audio API
+        function startSitarDrone() {
+            if(bgmInterval) return;
+            const notes = [130.81, 146.83, 164.81, 196.00, 220.00]; // C3, D3, E3, G3, A3 (Indian Classical Pentatonic base)
+            let noteIdx = 0;
+            
+            bgmInterval = setInterval(() => {
+                if(!audioEnabled || !audioCtx) return;
+                try {
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(notes[noteIdx], now);
+                    noteIdx = (noteIdx + 1) % notes.length;
+
+                    // Filter for sitar/tanpura wooden resonance
+                    const filter = audioCtx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(800, now);
+                    filter.Q.setValueAtTime(4, now);
+
+                    gain.gain.setValueAtTime(0.01, now);
+                    gain.gain.linearRampToValueAtTime(0.06, now + 0.3);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 3.5);
+
+                    osc.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(audioCtx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + 3.5);
+                } catch(e) {}
+            }, 3000);
+        }
+
+        function playSound(type) {
+            if(!audioEnabled) return;
+            initAudio();
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+            
+            if(type === 'click') {
+                osc.frequency.setValueAtTime(400, now); osc.frequency.exponentialRampToValueAtTime(800, now + 0.05);
+                gain.gain.setValueAtTime(0.2, now); gain.gain.linearRampToValueAtTime(0.01, now + 0.05);
+                osc.start(now); osc.stop(now + 0.05);
+            } else if(type === 'hit') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(150, now); osc.frequency.exponentialRampToValueAtTime(40, now + 0.15);
+                gain.gain.setValueAtTime(0.4, now); gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+                osc.start(now); osc.stop(now + 0.15);
+            } else if(type === 'pot') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(300, now); osc.frequency.exponentialRampToValueAtTime(600, now + 0.3);
+                gain.gain.setValueAtTime(0.5, now); gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now); osc.stop(now + 0.3);
+            }
+        }
+        function toggleAudio() {
+            audioEnabled = !audioEnabled;
+            document.getElementById('btn-audio').innerText = audioEnabled ? "🔊 AUDIO: ON" : "🔇 AUDIO: OFF";
+            if(!audioEnabled && bgmInterval) {
+                clearInterval(bgmInterval);
+                bgmInterval = null;
+            } else if(audioEnabled) {
+                initAudio();
+            }
+            playSound('click');
+        }
+
+        const canvas = document.getElementById('gameCanvas'); const ctx = canvas.getContext('2d');
+        let playerData = { 
+            coins: 500, 
+            ownedMarbles: ['basic_glass'], 
+            equippedMarble: 'basic_glass',
+            upgrades: { powerLevel: 1, sizeLevel: 1 }
+        };
+        
+        const marbleDatabase = {
+            'basic_glass': { id: 'basic_glass', name: 'Basic Kancha', cssBg: 'radial-gradient(circle at 30% 30%, #e0e0e0, #757575)', baseColor: '#9e9e9e', coreColor: '#e0e0e0', price: 0, basePower: 15, baseSize: 12 },
+            'tiger_swirl': { id: 'tiger_swirl', name: 'Tiger Swirl', cssBg: 'radial-gradient(circle at 30% 30%, #ff9800, #b71c1c)', baseColor: '#e65100', coreColor: '#ffb74d', price: 100, basePower: 18, baseSize: 13 },
+            'aqua_spark': { id: 'aqua_spark', name: 'Aqua Spark', cssBg: 'radial-gradient(circle at 30% 30%, #00bcd4, #01579b)', baseColor: '#0288d1', coreColor: '#4fc3f7', price: 250, basePower: 20, baseSize: 12 },
+            'emerald_eye': { id: 'emerald_eye', name: 'Emerald Eye', cssBg: 'radial-gradient(circle at 30% 30%, #4caf50, #1b5e20)', baseColor: '#2e7d32', coreColor: '#81c784', price: 500, basePower: 24, baseSize: 14 },
+            'heavy_iron': { id: 'heavy_iron', name: 'Bouncer Heavy', cssBg: 'radial-gradient(circle at 30% 30%, #78909c, #263238)', baseColor: '#37474f', coreColor: '#90a4ae', price: 1000, basePower: 30, baseSize: 16 }
+        };
+        let selectedShopMarbleId = 'basic_glass';
+
+        function updateUI() { 
+            document.getElementById('menu-coins').innerText = playerData.coins; 
+            document.getElementById('level-coins').innerText = playerData.coins; 
+            document.getElementById('shop-coins').innerText = playerData.coins; 
+            document.getElementById('kj-coins-hud').innerText = playerData.coins;
+        }
+        
+        function switchScreen(screenId) { 
+            playSound('click');
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); 
+            document.getElementById(screenId).classList.add('active'); 
+            if(screenId === 'screen-game') { 
+                resizeCanvas(); 
+                document.getElementById('main-bg-container').classList.toggle('khadda-mode-active', currentMode === 'khadda'); 
+            }
+        }
+        
+        function renderShop() {
+            const grid = document.getElementById('shop-grid'); grid.innerHTML = '';
+            Object.values(marbleDatabase).forEach(marble => {
+                const isOwned = playerData.ownedMarbles.includes(marble.id); const isEquipped = playerData.equippedMarble === marble.id;
+                const card = document.createElement('div');
+                card.className = `relative flex flex-col items-center justify-center p-3 rounded-xl border-2 cursor-pointer transition-transform hover:scale-105 ${isEquipped ? 'bg-yellow-600/40 border-yellow-400' : isOwned ? 'bg-black/30 border-blue-500/60' : 'bg-black/50 border-gray-700'}`;
+                card.onclick = () => { playSound('click'); selectShopItem(marble.id); };
+                card.innerHTML = `
+                    ${isEquipped ? '<div class="absolute -top-2 -right-2 bg-green-500 text-[10px] px-2 py-0.5 rounded-full font-bold shadow-md">EQUIPPED</div>' : isOwned ? '<div class="absolute -top-2 -right-2 bg-blue-500 text-[10px] px-2 py-0.5 rounded-full shadow-md font-bold">OWNED</div>' : ''}
+                    <div class="marble-css w-14 h-14 mb-2 shadow-lg" style="background: ${marble.cssBg}"></div>
+                    <p class="text-white text-xs brand-font text-center mt-1">${marble.name}</p>
+                    ${!isOwned ? `<p class="text-yellow-400 text-xs font-bold mt-1">🪙 ${marble.price}</p>` : ''}
+                `;
+                grid.appendChild(card);
+            });
+            selectShopItem(selectedShopMarbleId);
+        }
+
+        function selectShopItem(id) {
+            selectedShopMarbleId = id;
+            const marble = marbleDatabase[id];
+            const isOwned = playerData.ownedMarbles.includes(id); 
+            const isEquipped = playerData.equippedMarble === id;
+            
+            document.getElementById('detail-name').innerText = marble.name; 
+            document.getElementById('detail-visual').style.background = marble.cssBg;
+            
+            let currentPower = marble.basePower + ((playerData.upgrades.powerLevel - 1) * 3);
+            let currentSize = marble.baseSize + ((playerData.upgrades.sizeLevel - 1) * 1);
+            
+            document.getElementById('stat-power-val').innerText = currentPower;
+            document.getElementById('bar-power').style.width = Math.min(100, (currentPower / 40) * 100) + '%';
+            
+            document.getElementById('stat-size-val').innerText = currentSize;
+            document.getElementById('bar-size').style.width = Math.min(100, (currentSize / 20) * 100) + '%';
+            
+            const btnEquip = document.getElementById('btn-equip'); 
+            const btnBuy = document.getElementById('btn-buy');
+            const btnUpgrade = document.getElementById('btn-upgrade-power');
+
+            if(isOwned) {
+                btnBuy.style.display = 'none';
+                btnUpgrade.style.display = 'flex';
+                document.getElementById('cost-power').innerText = `🪙 ${playerData.upgrades.powerLevel * 75}`;
+                if(isEquipped) {
+                    btnEquip.style.display = 'none';
+                } else {
+                    btnEquip.style.display = 'block';
+                    btnEquip.innerText = 'EQUIP';
+                }
+            } else {
+                btnEquip.style.display = 'none';
+                btnUpgrade.style.display = 'none';
+                btnBuy.style.display = 'flex';
+                document.getElementById('btn-price').innerText = marble.price;
+            }
+        }
+
+        function buyMarble() {
+            const marble = marbleDatabase[selectedShopMarbleId];
+            if(playerData.coins >= marble.price && !playerData.ownedMarbles.includes(marble.id)) {
+                playSound('pot');
+                playerData.coins -= marble.price; 
+                playerData.ownedMarbles.push(marble.id); 
+                playerData.equippedMarble = marble.id;
+                updateUI(); renderShop();
+            } else {
+                playSound('click');
+            }
+        }
+
+        function equipSelectedMarble() {
+            playSound('click');
+            playerData.equippedMarble = selectedShopMarbleId;
+            renderShop();
+        }
+
+        function upgradeStrikerStat(statType) {
+            let cost = playerData.upgrades.powerLevel * 75;
+            if(playerData.coins >= cost) {
+                playSound('pot');
+                playerData.coins -= cost;
+                playerData.upgrades.powerLevel++;
+                playerData.upgrades.sizeLevel++;
+                updateUI();
+                selectShopItem(selectedShopMarbleId);
+            } else {
+                playSound('click');
+            }
+        }
+
+        let kjBetAmount = 10;
+        let kjActive = false;
+        function startKaliJota() {
+            switchScreen('screen-kalijota');
+            kjBetAmount = 10;
+            document.getElementById('kj-current-bet').innerText = kjBetAmount;
+            resetKJUI();
+        }
+        function resetKJUI() {
+            document.getElementById('kj-hand').style.display = 'block';
+            document.getElementById('kj-marbles-reveal').style.display = 'none';
+            document.getElementById('kj-hand').className = 'text-7xl drop-shadow-2xl transition-all duration-300';
+            document.getElementById('kj-result-msg').innerText = "PLACE YOUR BET";
+            document.getElementById('kj-result-msg').style.color = "#fff";
+            document.getElementById('btn-kali').disabled = false;
+            document.getElementById('btn-jota').disabled = false;
+            document.getElementById('btn-kali').style.opacity = '1';
+            document.getElementById('btn-jota').style.opacity = '1';
+            kjActive = false;
+        }
+        function modifyKJBet(amount) {
+            if(kjActive) return;
+            playSound('click');
+            let newBet = kjBetAmount + amount;
+            if(newBet > 0 && newBet <= playerData.coins) {
+                kjBetAmount = newBet;
+                document.getElementById('kj-current-bet').innerText = kjBetAmount;
+            }
+        }
+        function playKaliJota(guess) {
+            if(kjActive || playerData.coins < kjBetAmount) return;
+            playSound('click');
+            kjActive = true;
+            playerData.coins -= kjBetAmount;
+            updateUI();
+            
+            document.getElementById('btn-kali').disabled = true;
+            document.getElementById('btn-jota').disabled = true;
+            document.getElementById('btn-kali').style.opacity = guess === 'kali' ? '1' : '0.5';
+            document.getElementById('btn-jota').style.opacity = guess === 'jota' ? '1' : '0.5';
+            
+            document.getElementById('kj-result-msg').innerText = "MASTER IS SHAKING...";
+            document.getElementById('kj-hand').classList.add('shake-animation');
+            
+            setTimeout(() => {
+                document.getElementById('kj-hand').classList.remove('shake-animation');
+                document.getElementById('kj-hand').style.display = 'none';
+                
+                let marblesInHand = Math.floor(Math.random() * 5) + 1;
+                let isOdd = marblesInHand % 2 !== 0;
+                let actualResult = isOdd ? 'kali' : 'jota';
+                
+                let revealDiv = document.getElementById('kj-marbles-reveal');
+                revealDiv.innerHTML = ''; revealDiv.style.display = 'flex';
+                for(let i=0; i<marblesInHand; i++) {
+                    revealDiv.innerHTML += `<div class="w-8 h-8 rounded-full shadow-lg" style="background: radial-gradient(circle at 30% 30%, #ffeb3b, #f57f17); border: 2px solid #000;"></div>`;
+                }
+                
+                if(guess === actualResult) {
+                    playSound('pot');
+                    playerData.coins += kjBetAmount * 2;
+                    document.getElementById('kj-result-msg').innerText = `YOU WON! It was ${isOdd ? 'KALI' : 'JOTA'}`;
+                    document.getElementById('kj-result-msg').style.color = "#4caf50";
+                } else {
+                    playSound('hit');
+                    document.getElementById('kj-result-msg').innerText = `YOU LOST! It was ${isOdd ? 'KALI' : 'JOTA'}`;
+                    document.getElementById('kj-result-msg').style.color = "#f44336";
+                }
+                updateUI();
+                setTimeout(resetKJUI, 3000);
+            }, 1200);
+        }
+
+        class Marble {
+            constructor(x, y, radius, isStriker = false) {
+                this.x = x; this.y = y; this.radius = radius; this.vx = 0; this.vy = 0; this.isStriker = isStriker; this.out = false; this.ownerId = null;
+                if (isStriker) {
+                    const stats = marbleDatabase[playerData.equippedMarble];
+                    this.baseColor = stats.baseColor; 
+                    this.coreColor = stats.coreColor; 
+                    this.radius = stats.baseSize + ((playerData.upgrades.sizeLevel - 1) * 1); 
+                    this.mass = this.radius * 1.5; 
+                    this.power = stats.basePower + ((playerData.upgrades.powerLevel - 1) * 3);
+                } else {
+                    const types = ['basic_glass', 'aqua_spark', 'tiger_swirl'];
+                    const rType = marbleDatabase[types[Math.floor(Math.random() * types.length)]];
+                    this.baseColor = rType.baseColor; this.coreColor = rType.coreColor; this.mass = radius;
+                }
+            }
+
+            draw() {
+                if (this.out) return;
+                let perspective = 1;
+                if (currentMode === 'khadda') {
+                    let horizonY = canvas.height * 0.15;
+                    let range = canvas.height - horizonY;
+                    let depth = Math.max(0, this.y - horizonY) / range;
+                    perspective = 0.3 + (depth * 1.7);
+                }
+                let renderRadius = this.radius * perspective;
+                if(renderRadius < 2) return; 
+
+                ctx.beginPath(); ctx.ellipse(this.x + (5 * perspective), this.y + (8 * perspective), renderRadius, renderRadius * 0.6, 0, 0, Math.PI * 2); 
+                ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fill();
+
+                ctx.beginPath(); ctx.arc(this.x, this.y, renderRadius, 0, Math.PI * 2);
+                let gradient = ctx.createRadialGradient(this.x - renderRadius*0.3, this.y - renderRadius*0.3, renderRadius*0.1, this.x, this.y, renderRadius);
+                gradient.addColorStop(0, '#ffffff'); gradient.addColorStop(0.2, this.coreColor); gradient.addColorStop(0.7, this.baseColor); gradient.addColorStop(1, '#111');
+                ctx.fillStyle = gradient; ctx.fill();
+                
+                ctx.beginPath(); ctx.arc(this.x, this.y, renderRadius, 0, Math.PI * 2);
+                let bounceGrad = ctx.createRadialGradient(this.x + renderRadius*0.4, this.y + renderRadius*0.4, 0, this.x + renderRadius*0.4, this.y + renderRadius*0.4, renderRadius*0.7);
+                bounceGrad.addColorStop(0, 'rgba(255,255,255,0.4)'); bounceGrad.addColorStop(1, 'rgba(255,255,255,0)');
+                ctx.fillStyle = bounceGrad; ctx.fill();
+            }
+
+            update() {
+                if (this.out) return;
+                this.x += this.vx; this.y += this.vy; this.vx *= FRICTION; this.vy *= FRICTION;
+                if (Math.abs(this.vx) < 0.05) this.vx = 0; if (Math.abs(this.vy) < 0.05) this.vy = 0;
+
+                if (this.x - this.radius < 0) { this.x = this.radius; this.vx *= -WALL_BOUNCE; playSound('hit'); }
+                if (this.x + this.radius > canvas.width) { this.x = canvas.width - this.radius; this.vx *= -WALL_BOUNCE; playSound('hit'); }
+                let topLimit = currentMode === 'khadda' ? canvas.height*0.15 : 0;
+                if (this.y - this.radius < topLimit) { this.y = this.radius + topLimit; this.vy *= -WALL_BOUNCE; playSound('hit'); }
+                if (this.y + this.radius > canvas.height) { this.y = canvas.height - this.radius; this.vy *= -WALL_BOUNCE; playSound('hit'); }
+
+                if (currentMode === 'khadda' && Math.hypot(this.vx, this.vy) < 5.0) {
+                    let dist = Math.hypot(this.x - khaddaHole.x, this.y - khaddaHole.y);
+                    let pullZone = khaddaHole.radius * 4; 
+                    if (dist < pullZone && dist > 2) {
+                        let pullForce = Math.pow((pullZone - dist) / pullZone, 2) * 0.8;
+                        let dx = khaddaHole.x - this.x; let dy = khaddaHole.y - this.y;
+                        this.vx += (dx / dist) * pullForce; this.vy += (dy / dist) * pullForce;
+                    }
+                }
+            }
+        }
+
+        let gameLoopId; let currentMode = 'gola'; let players = []; let currentPlayerIndex = 0;
+        let gameState = 'idle'; let marbles = []; let striker = null;
+        let isDragging = false; let dragStart = {x:0, y:0}; let dragCurrent = {x:0, y:0};
+        const FRICTION = 0.985; const WALL_BOUNCE = 0.6; const MAX_DRAG_DIST = 200; const FORCE_MULTIPLIER = 0.15;
+        
+        let targetCircle = { x: 0, y: 0, radius: 0 }; 
+        let khaddaHole = { x: 0, y: 0, radius: 0 };
+        const fingerEl = document.getElementById('aim-finger');
+
+        function openSetup(mode) { playSound('click'); currentMode = mode; document.getElementById('setup-modal').style.display = 'flex'; }
+        
+        function startMatch(playerCount) {
+            playSound('click');
+            document.getElementById('setup-modal').style.display = 'none'; 
+            document.getElementById('pause-modal').style.display = 'none';
+            switchScreen('screen-game');
+            players = Array.from({length: playerCount}, (_, i) => ({ id: i, name: i === 0 ? "YOU" : `P${i+1}`, score: 0, color: ['#4caf50', '#f44336', '#2196f3', '#ffeb3b'][i] }));
+            currentPlayerIndex = 0; gameState = 'aiming'; marbles = [];
+            document.getElementById('game-hint').style.opacity = "1"; fingerEl.style.display = 'none';
+
+            if(currentMode === 'gola') {
+                document.getElementById('game-mode-title').innerText = "GOLA BHED";
+                document.getElementById('game-objective-text').innerText = "CLEAR THE CIRCLE"; 
+                targetCircle = { x: canvas.width / 2, y: canvas.height * 0.45, radius: Math.min(canvas.width, canvas.height) * 0.25 };
+                for(let i=0; i<10; i++) { let a = Math.random() * Math.PI*2, r = Math.random() * (targetCircle.radius - 25); marbles.push(new Marble(targetCircle.x + Math.cos(a)*r, targetCircle.y + Math.sin(a)*r, 10)); }
+                resetStriker();
+            } else if (currentMode === 'khadda') {
+                document.getElementById('game-mode-title').innerText = "KHADDA (WIDE ANGLE)";
+                document.getElementById('game-objective-text').innerText = "FIRST TO 3 POINTS WINS"; 
+                khaddaHole = { x: canvas.width / 2, y: canvas.height * 0.3, radius: 25 };
+                
+                const types = ['basic_glass', 'tiger_swirl', 'aqua_spark', 'emerald_eye'];
+                for(let i=0; i<playerCount; i++) {
+                    let m = new Marble(canvas.width/(playerCount+1)*(i+1), canvas.height * 0.85, 0, true);
+                    m.ownerId = i; let stats = marbleDatabase[i===0 ? playerData.equippedMarble : types[i]];
+                    m.baseColor = stats.baseColor; m.coreColor = stats.coreColor; m.radius = stats.baseSize; m.mass = stats.baseSize*1.5; m.power = stats.basePower;
+                    marbles.push(m);
+                }
+            }
+            updateHUD(); setupInput(); showToast(`${players[0].name} STARTS!`); gameLoop();
+        }
+
+        function resetStriker() {
+            if(currentMode === 'gola') { marbles = marbles.filter(m => !m.isStriker); striker = new Marble(canvas.width/2, canvas.height*0.85, 0, true); marbles.push(striker); }
+        }
+        function getActiveMarble() { return currentMode === 'gola' ? striker : marbles.find(m => m.ownerId === currentPlayerIndex); }
+
+        function getPointerPos(e) { let evt = e.touches ? e.touches[0] : e; const rect = canvas.getBoundingClientRect(); return { x: evt.clientX - rect.left, y: evt.clientY - rect.top }; }
+        function setupInput() {
+            canvas.ontouchstart = canvas.onmousedown = (e) => {
+                if(gameState !== 'aiming') return;
+                let active = getActiveMarble(); if(!active) return;
+                const pos = getPointerPos(e); 
+                
+                let clickRadius = active.radius * 4;
+                if(currentMode === 'khadda') {
+                    let depth = Math.max(0, active.y - (canvas.height*0.15)) / (canvas.height*0.85);
+                    clickRadius = (active.radius * (0.3 + (depth * 1.7))) * 4; 
+                }
+
+                if (Math.hypot(pos.x - active.x, pos.y - active.y) < clickRadius) { 
+                    isDragging = true; dragStart = {x: active.x, y: active.y}; dragCurrent = pos; 
+                    fingerEl.style.display = 'block'; fingerEl.style.left = (pos.x + 10) + 'px'; fingerEl.style.top = (pos.y + 10) + 'px';
+                }
+            };
+            canvas.ontouchmove = canvas.onmousemove = (e) => {
+                if (isDragging && gameState === 'aiming') { 
+                    e.preventDefault(); dragCurrent = getPointerPos(e); 
+                    fingerEl.style.left = (dragCurrent.x + 10) + 'px'; fingerEl.style.top = (dragCurrent.y + 10) + 'px';
+                }
+            };
+            canvas.ontouchend = canvas.onmouseup = () => {
+                if (isDragging && gameState === 'aiming') {
+                    isDragging = false; fingerEl.style.display = 'none'; document.getElementById('game-hint').style.opacity = "0";
+                    let active = getActiveMarble(); let dx = dragStart.x - dragCurrent.x; let dy = dragStart.y - dragCurrent.y; let dist = Math.hypot(dx, dy);
+                    if(dist > 5) {
+                        if(dist > MAX_DRAG_DIST) { dx = (dx/dist)*MAX_DRAG_DIST; dy = (dy/dist)*MAX_DRAG_DIST; }
+                        active.vx = dx * FORCE_MULTIPLIER * (active.power/10); active.vy = dy * FORCE_MULTIPLIER * (active.power/10);
+                        gameState = 'moving';
+                        playSound('hit');
+                    }
+                }
+            };
+        }
+
+        function resolveCollisions() {
+            for (let i = 0; i < marbles.length; i++) {
+                if(marbles[i].out) continue;
+                for (let j = i + 1; j < marbles.length; j++) {
+                    if(marbles[j].out) continue;
+                    let m1 = marbles[i], m2 = marbles[j], dx = m2.x - m1.x, dy = m2.y - m1.y, distance = Math.hypot(dx, dy), minDist = m1.radius + m2.radius;
+                    if (distance < minDist) {
+                        playSound('hit');
+                        let overlap = (minDist - distance) / 2, nx = dx / distance, ny = dy / distance;
+                        m1.x -= nx * overlap; m1.y -= ny * overlap; m2.x += nx * overlap; m2.y += ny * overlap;
+                        let kx = (m1.vx - m2.vx), ky = (m1.vy - m2.vy), p = 2 * (nx * kx + ny * ky) / (m1.mass + m2.mass);
+                        m1.vx -= p * m2.mass * nx * 0.85; m1.vy -= p * m2.mass * ny * 0.85; m2.vx += p * m1.mass * nx * 0.85; m2.vy += p * m1.mass * ny * 0.85;
+                    }
+                }
+            }
+        }
+
+        function evaluateTurn() {
+            gameState = 'evaluating';
+            
+            if (currentMode === 'gola') {
+                let targetsOut = 0, p = players[currentPlayerIndex];
+                marbles.forEach(m => { if(!m.isStriker && !m.out && Math.hypot(m.x - targetCircle.x, m.y - targetCircle.y) > targetCircle.radius + m.radius) { m.out = true; targetsOut++; } });
+                
+                let trapped = Math.hypot(striker.x - targetCircle.x, striker.y - targetCircle.y) < targetCircle.radius;
+                if(trapped) { 
+                    if(p.score > 0) { 
+                        p.score--; 
+                        let a = Math.random() * Math.PI*2, r = Math.random()*(targetCircle.radius-25); 
+                        marbles.push(new Marble(targetCircle.x+Math.cos(a)*r, targetCircle.y+Math.sin(a)*r, 10)); 
+                    }
+                    showToast(`🚨 TRAPPED! -1 Penalty!`); 
+                    playSound('hit');
+                } else if(targetsOut > 0) { 
+                    p.score += targetsOut; showToast(`🔥 SCORED ${targetsOut}!`); 
+                    playSound('pot');
+                } else { 
+                    showToast(`MISSED!`); 
+                }
+
+                currentPlayerIndex = (currentPlayerIndex + 1) % players.length; 
+                updateHUD();
+                
+                if(!marbles.some(m => !m.isStriker && !m.out)) setTimeout(endMatch, 1500); 
+                else setTimeout(() => { resetStriker(); gameState = 'aiming'; }, 1500);
+            } 
+            else if (currentMode === 'khadda') {
+                let potWinner = null;
+                marbles.forEach(m => {
+                    if (Math.hypot(m.x - khaddaHole.x, m.y - khaddaHole.y) < khaddaHole.radius * 0.85) {
+                        let owner = players.find(p => p.id === m.ownerId);
+                        owner.score++; 
+                        showToast(`🎯 ${owner.name} POTTED!`);
+                        playSound('pot');
+                        if (owner.score >= 3) potWinner = owner; 
+                        else { 
+                            m.x = canvas.width/(players.length+1)*(m.ownerId+1); 
+                            m.y = canvas.height * 0.85; m.vx = 0; m.vy = 0; 
+                        }
+                    }
+                });
+                
+                updateHUD();
+                if(potWinner) setTimeout(endMatch, 1500);
+                else { 
+                    currentPlayerIndex = (currentPlayerIndex + 1) % players.length;
+                    setTimeout(() => { gameState = 'aiming'; }, 1500); 
+                }
+            }
+        }
+
+        function drawGola() {
+            ctx.save(); ctx.translate(targetCircle.x, targetCircle.y); 
+            ctx.strokeStyle = 'rgba(255, 235, 59, 0.25)'; ctx.lineWidth = 1.5;
+            
+            // Mandala Art Pattern inside Circle
+            for(let i=0; i<8; i++) {
+                ctx.rotate(Math.PI / 4);
+                ctx.beginPath(); ctx.arc(0, targetCircle.radius * 0.4, targetCircle.radius * 0.3, 0, Math.PI * 2); ctx.stroke();
+            }
+            ctx.beginPath(); ctx.arc(0, 0, targetCircle.radius * 0.6, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+            
+            ctx.beginPath(); ctx.arc(targetCircle.x, targetCircle.y, targetCircle.radius, 0, Math.PI*2); 
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'; ctx.lineWidth = 4; ctx.setLineDash([12, 6, 6, 6]); 
+            ctx.stroke(); ctx.setLineDash([]);
+        }
+
+        function drawWideAngleHole() {
+            let horizonY = canvas.height * 0.15;
+            let range = canvas.height - horizonY;
+            let depth = Math.max(0, khaddaHole.y - horizonY) / range;
+            let perspective = 0.3 + (depth * 1.7);
+            
+            let rx = khaddaHole.radius * perspective;
+            let ry = rx * 0.35;
+
+            ctx.beginPath(); ctx.ellipse(khaddaHole.x, khaddaHole.y + ry, rx*1.15, ry*1.15, 0, 0, Math.PI*2); 
+            ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fill();
+            
+            let grad = ctx.createRadialGradient(khaddaHole.x, khaddaHole.y, 0, khaddaHole.x, khaddaHole.y, rx);
+            grad.addColorStop(0, '#0a0a0a'); grad.addColorStop(0.7, '#2d1610'); grad.addColorStop(1, '#5d4037');
+            ctx.beginPath(); ctx.ellipse(khaddaHole.x, khaddaHole.y, rx, ry, 0, 0, Math.PI*2); 
+            ctx.fillStyle = grad; ctx.fill();
+            
+            ctx.beginPath(); ctx.ellipse(khaddaHole.x, khaddaHole.y, rx, ry, 0, 0, Math.PI*2); 
+            ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineWidth = 3; ctx.stroke();
+            
+            for(let i=2; i<=4; i++) {
+                ctx.beginPath(); ctx.ellipse(khaddaHole.x, khaddaHole.y, rx*i, ry*i, 0, 0, Math.PI*2); 
+                ctx.strokeStyle = `rgba(255,255,255,${0.1 - (i*0.02)})`; ctx.lineWidth = 2; ctx.stroke();
+            }
+        }
+
+        function gameLoop() {
+            if(gameState === 'paused') return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            if(currentMode === 'gola') drawGola(); 
+            else if(currentMode === 'khadda') drawWideAngleHole();
+            
+            if(gameState === 'moving' || gameState === 'aiming') { 
+                marbles.forEach(m => m.update()); 
+                resolveCollisions(); 
+            }
+            if(gameState === 'moving' && marbles.every(m => Math.abs(m.vx) < 0.1 && Math.abs(m.vy) < 0.1)) evaluateTurn();
+
+            let active = getActiveMarble();
+            if(gameState === 'aiming' && active && isDragging) {
+                let dx = dragStart.x - dragCurrent.x, dy = dragStart.y - dragCurrent.y;
+                let dist = Math.hypot(dx, dy);
+                if(dist > 5) {
+                    if(dist > MAX_DRAG_DIST) { dx = (dx/dist)*MAX_DRAG_DIST; dy = (dy/dist)*MAX_DRAG_DIST; }
+                    ctx.beginPath(); ctx.moveTo(active.x, active.y); 
+                    ctx.lineTo(active.x + dx*2, active.y + dy*2); 
+                    ctx.strokeStyle = 'rgba(255,235,59,0.7)'; ctx.lineWidth = 4; ctx.setLineDash([8,8]); ctx.stroke(); ctx.setLineDash([]);
+                    
+                    ctx.beginPath(); ctx.arc(active.x + dx*2, active.y + dy*2, 8, 0, Math.PI*2); 
+                    ctx.strokeStyle = 'rgba(255,0,0,0.8)'; ctx.stroke();
+                }
+            }
+
+            let sortedMarbles = [...marbles].sort((a, b) => a.y - b.y);
+            sortedMarbles.forEach(m => {
+                m.draw();
+                if (gameState === 'aiming' && m === active) {
+                    let perspective = currentMode === 'khadda' ? (0.3 + (Math.max(0, m.y - (canvas.height*0.15)) / (canvas.height*0.85)) * 1.7) : 1;
+                    ctx.beginPath(); ctx.arc(m.x, m.y, (m.radius*perspective) + 8 + Math.sin(Date.now()/150)*4, 0, Math.PI*2); 
+                    ctx.strokeStyle = players[currentPlayerIndex].color; ctx.lineWidth = 3; ctx.stroke();
+                }
+            });
+
+            gameLoopId = requestAnimationFrame(gameLoop);
+        }
+
+        function updateHUD() {
+            let p = players[currentPlayerIndex];
+            document.getElementById('turn-indicator').innerText = `${p.name}'s TURN`; document.getElementById('turn-indicator').style.color = p.color;
+            let h = ''; players.forEach(pl => h += `<div class="px-3 py-1 rounded-full border ${pl.id === currentPlayerIndex ? 'border-yellow-400 bg-black/80 scale-110' : 'border-gray-600 bg-black/50'}"><span style="color:${pl.color}" class="font-bold text-sm">${pl.name.substring(0,2)}</span> <span class="text-white font-bold">${pl.score}</span></div>`);
+            document.getElementById('player-score-list').innerHTML = h;
+            document.getElementById('game-coins').innerText = players[0].score * (currentMode==='gola'?20:50);
+        }
+        
+        function showToast(msg) {
+            let t = document.getElementById('game-toast'); t.innerText = msg; t.style.opacity = "1"; t.style.transform = "translate(-50%, -50%) scale(1)";
+            setTimeout(() => { t.style.opacity = "0"; t.style.transform = "translate(-50%, -50%) scale(0.5)"; }, 2000);
+        }
+        
+        function pauseGame() {
+            if(gameState === 'idle') return;
+            playSound('click');
+            gameState = 'paused';
+            document.getElementById('pause-modal').style.display = 'flex';
+        }
+        function resumeGame() {
+            playSound('click');
+            document.getElementById('pause-modal').style.display = 'none';
+            gameState = 'aiming';
+            if(marbles.some(m => Math.abs(m.vx) > 0.1 || Math.abs(m.vy) > 0.1)) gameState = 'moving';
+            gameLoop();
+        }
+        function restartGame() {
+            playSound('click');
+            document.getElementById('pause-modal').style.display = 'none';
+            startMatch(players.length);
+        }
+        function confirmQuitPrompt() {
+            playSound('click');
+            document.getElementById('pause-modal').style.display = 'none';
+            cancelAnimationFrame(gameLoopId); 
+            gameState = 'idle'; 
+            returnToMenu();
+        }
+
+        function endMatch() {
+            cancelAnimationFrame(gameLoopId); gameState = 'idle'; fingerEl.style.display = 'none';
+            players.sort((a,b) => b.score - a.score);
+            let h = ''; players.forEach((pl, i) => h += `<div class="flex justify-between items-center bg-black/40 p-2 mb-2 rounded border border-gray-700"><div class="flex items-center gap-2"><span class="text-2xl">${['🏆','🥈','🥉','🎗️'][i]}</span><span class="brand-font" style="color:${pl.color}">${pl.name}</span></div><span class="text-yellow-400 font-bold">${pl.score} PTS</span></div>`);
+            document.getElementById('leaderboard-list').innerHTML = h;
+            let coins = players[0].score * (currentMode==='gola'?20:50); if(players[0].id === 0 && players[0].score > 0) coins+=50;
+            playerData.coins += coins; updateUI(); document.getElementById('result-coins').innerText = `+${coins} 🪙`; document.getElementById('result-modal').style.display = 'flex';
+            playSound('pot');
+        }
+        
+        function returnToMenu() { document.getElementById('result-modal').style.display = 'none'; switchScreen('screen-level'); }
+        function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        window.addEventListener('resize', () => { if(document.getElementById('screen-game').classList.contains('active')) resizeCanvas(); });
+        window.onload = () => { updateUI(); switchScreen('screen-menu'); };
+    </script>
+</body>
+</html>
